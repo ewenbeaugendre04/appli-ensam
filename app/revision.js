@@ -161,7 +161,11 @@ const inline = (s) => {
 	// `code` d'abord (son contenu n'est pas interprété : a**2 reste a**2)
 	const codes = [];
 	s = s.replace(/`([^`]+)`/g, (m, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+	// formules $…$ protégées : un * dans Q^* ne doit pas devenir de l'italique
+	const maths = [];
+	s = s.replace(/\$\$[^$]+\$\$|\$[^$\n]+\$/g, (m) => { maths.push(m); return `\u0001${maths.length - 1}\u0001`; });
 	s = s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\s][^*]*?)\*/g, "$1<i>$2</i>");
+	s = s.replace(/\u0001(\d+)\u0001/g, (m, i) => maths[i]);
 	return s.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code class="ic">${codes[i]}</code>`);
 };
 function formules(el) {
