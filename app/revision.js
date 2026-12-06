@@ -134,7 +134,7 @@ function chapitresAuto(matiere) {
 function chapitresPartiel(p) {
 	const base = Array.isArray(p.chapitres) && p.chapitres.length ? p.chapitres.map((id) => R.chap[id]).filter(Boolean) : chapitresAuto(p.matiere);
 	const dedie = Object.values(R.chap).find((c) => c.partiel === p.id);
-	return dedie ? [dedie, ...base] : base;
+	return dedie ? [dedie, ...base.filter((c) => c !== dedie)] : base;
 }
 const trouverPartiel = (id) => partielsTous().find((p) => p.id === id);
 const estPartielQCM = (p) => /\bqcm\b|toeic/i.test(norm((p.titre || "") + " " + (p.description || "")));

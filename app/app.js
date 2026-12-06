@@ -692,11 +692,12 @@ function formTache(t = {}, prefill = {}) {
 }
 
 function choixChapitres(p) {
-	const chs = Object.values(R.chap || {}).filter((c) => !c.partiel);
+	const pid = p.liseUid ? "lise-" + p.liseUid : p.id;
+	const chs = Object.values(R.chap || {}).filter((c) => !c.partiel || (pid && c.partiel === pid)).sort((a, b) => (b.partiel === pid) - (a.partiel === pid));
 	const choisis = new Set(p.chapitres || chapitresAuto(p.matiere).map((c) => c.id));
 	const parUe = {};
 	chs.forEach((c) => (parUe[c.ue] ||= []).push(c));
-	return Object.entries(parUe).map(([ue, l]) => `<div class="section-titre" style="margin-top:10px">${h(ue)}</div>${l.map((c) => `<label class="choix"><input type="checkbox" name="fp-ch" value="${h(c.id)}" ${choisis.has(c.id) ? "checked" : ""}><span>${h(c.titre)}</span></label>`).join("")}`).join("") || '<p class="petit">Aucun chapitre de révision pour l\'instant.</p>';
+	return Object.entries(parUe).map(([ue, l]) => `<div class="section-titre" style="margin-top:10px">${h(ue)}</div>${l.map((c) => `<label class="choix"><input type="checkbox" name="fp-ch" value="${h(c.id)}" ${choisis.has(c.id) ? "checked" : ""}><span>${c.partiel ? "⭐ " : ""}${h(c.titre)}</span></label>`).join("")}`).join("") || '<p class="petit">Aucun chapitre de révision pour l\'instant.</p>';
 }
 function formPartiel(p = {}) {
 	const lise = !!p.liseUid;
