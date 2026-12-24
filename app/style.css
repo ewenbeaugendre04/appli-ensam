@@ -432,13 +432,44 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 .lien-discret { background: none; border: 0; padding: 4px; font-size: 11px; color: var(--texte-2, #888); text-decoration: underline; cursor: pointer; }
 .netlify-bloc { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ligne, #ddd); }
 
-/* Dossier d'un semestre terminé et onglet Outils */
+/* Dossier d'un semestre terminé et onglet Entreprise */
 .ligne.dossier, .ligne.dossier:first-of-type { background: var(--carte); border-radius: 16px; padding: 12px 14px; box-shadow: var(--ombre); }
-.outil summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.outil summary::-webkit-details-marker { display: none; }
-.outil .ue-nom { font: 600 17px var(--titre); }
-.outil[open] summary { margin-bottom: 10px; }
-.outil .ligne a { color: var(--accent); overflow-wrap: anywhere; }
 .carte input[type="url"] { width: 100%; margin-top: 8px; }
-.outil summary > span:last-child { white-space: nowrap; }
 .carte input[type="url"] { padding: 10px 12px; border: 1px solid var(--ligne); border-radius: 12px; background: var(--fond-2); color: var(--texte); font: inherit; }
+
+/* Écrire une formule */
+.f-zone { margin-top: 10px; }
+.f-modes { margin-bottom: 8px; }
+.f-ecran { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 76px; padding: 12px; border: 2px solid var(--ligne); border-radius: 14px; background: var(--fond-2); font-size: 22px; overflow-x: auto; cursor: text; }
+.f-ecran:focus { outline: none; border-color: var(--accent); }
+.f-rangee { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.f-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; margin-top: 8px; }
+.f-onglets { display: flex; gap: 6px; margin-top: 12px; }
+.f-onglets button, .f-t { border: 1px solid var(--ligne); background: var(--carte); color: var(--texte); border-radius: 10px; cursor: pointer; }
+.f-onglets button { flex: 1; padding: 7px; font-size: 14px; }
+.f-onglets button.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.f-t { min-height: 44px; min-width: 48px; padding: 4px 10px; font-size: 18px; touch-action: manipulation; }
+.f-rangee .f-t { flex: 1; }
+.f-tex { font-family: ui-monospace, monospace; margin-top: 8px; min-height: 60px; }
+.f-solution { margin-top: 6px; overflow-x: auto; }
+.m-ligne { display: inline-flex; align-items: center; min-height: 1.2em; min-width: .2em; }
+.m-ligne.m-vide { min-width: 1.3em; min-height: 1.3em; border: 1.5px dashed var(--doux); border-radius: 4px; justify-content: center; }
+.m-s { padding: 0 .5px; }
+.m-v { font-style: italic; font-family: "Times New Roman", serif; font-size: 1.1em; }
+.m-op { padding: 0 .22em; }
+.m-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 .15em; }
+.m-frac > span { padding: 2px 4px; }
+.m-frac > span:first-child { border-bottom: 1.5px solid currentColor; }
+.m-sqrt { display: inline-flex; align-items: stretch; }
+.m-sqrt > b { font-weight: 400; font-size: 1.2em; align-self: center; }
+.m-sqrt > span { border-top: 1.5px solid currentColor; padding: 2px 3px 0; display: inline-flex; align-items: center; }
+.m-pow, .m-sub { font-size: .7em; line-height: 1; }
+.m-pow { align-self: flex-start; }
+.m-sub { align-self: flex-end; }
+.m-acc { display: inline-flex; flex-direction: column; align-items: center; line-height: .8; }
+.m-acc > b { line-height: .35; height: .35em; }
+.m-cur { display: inline-block; width: 2px; height: 1.2em; margin: 0 -1px; background: var(--accent); animation: m-cur 1s steps(2) infinite; }
+@keyframes m-cur { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .m-cur { animation: none; } }
+.m-fn { margin-right: .2em; }
+.f-rangee .f-t { flex: 1 0 auto; white-space: nowrap; font-size: 16px; }

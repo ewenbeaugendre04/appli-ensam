@@ -70,7 +70,7 @@ function vuePython() {
 	const nbFait = PY.exos.filter((e) => pyAcquis(e.id)).length;
 	const aRevoir = PY.exos.filter((e) => pyEtat(e.id) && !pyAcquis(e.id));
 	const suivant = PY.exos.find((e) => !pyEtat(e.id));
-	return `<button class="bouton petit-b" data-py-quitter>‹ Outils</button>
+	return `<button class="bouton petit-b" data-py-quitter>‹ Entreprise</button>
 	<section class="carte py-tete"><h2>🐍 Python pour Salome-Meca et Code_Aster</h2>
 		<p>Exerce-toi en direct : tu écris le code, tu l'exécutes, il est corrigé tout de suite, avec les résultats et les graphiques. Code_Aster et Salome sont <b>simulés</b> : mêmes commandes et mots-clés que les vrais, mêmes erreurs typiques, mais des résultats analytiques au lieu d'un vrai calcul éléments finis.</p>
 		<div class="r-barre"><span style="width:${PY.exos.length ? Math.round((100 * nbFait) / PY.exos.length) : 0}%"></span></div>

@@ -126,7 +126,6 @@ async function charger() {
 		S.etatG1 = (config.groupes || []).some((g) => g.id === "g1") ? await lire("groupes/g1/etat-site.json", null).catch(() => null) : null;
 		S.horsLigne = false;
 		await chargerRevision().catch(() => {});
-		await chargerOutils().catch(() => {});
 		sauverCache();
 	} catch (err) {
 		if (err.auth) { bandeau("Code d'accès refusé ou expiré : mets-le à jour dans Réglages."); }
@@ -135,8 +134,8 @@ async function charger() {
 	}
 	bandeau(null);
 	// Ne pas effacer une réponse en cours de saisie pendant une révision
-	if (S.vue === "reviser" && (R.session || R.ouvert)) return;
-	if (S.vue === "outils" && (PY.ouvert || document.activeElement?.id === "outils-drive")) return;
+	if ((S.vue === "reviser" || S.vue === "entreprise") && (R.session || R.ouvert)) return;
+	if (S.vue === "entreprise" && (PY.ouvert || document.activeElement?.id === "ent-drive")) return;
 	rendre();
 }
 
@@ -570,7 +569,7 @@ const VUES = {
 			${faites.length ? `<details style="margin-top:16px" ${S.voirFaites ? "open" : ""} data-faites><summary class="petit">Terminées (${faites.length})</summary><div class="carte" style="margin-top:8px">${faites.slice(0, 40).map(ligneTache).join("")}</div></details>` : ""}`;
 	},
 
-	outils: () => vueOutils(),
+	entreprise: () => vueReviser("entreprise"),
 
 	reglages() {
 		const cfg = S.data.config;
@@ -777,13 +776,13 @@ function detailCours(e) {
 }
 
 // ---------- Rendu et évènements ----------
-const TITRES = { notes: "Mes notes", accueil: "Accueil", agenda: "Agenda", taches: "Tâches", reviser: "Réviser", outils: "Outils", reglages: "Réglages" };
+const TITRES = { notes: "Mes notes", accueil: "Accueil", agenda: "Agenda", taches: "Tâches", reviser: "Réviser", entreprise: "Entreprise", reglages: "Réglages" };
 function rendre() {
-	const v = (location.hash.slice(1) || "accueil").replace(/^matieres$/, "outils");
+	const v = (location.hash.slice(1) || "accueil").replace(/^(matieres|outils)$/, "entreprise");
 	S.vue = VUES[v] ? v : "accueil";
 	$("#titre").textContent = TITRES[S.vue];
 	document.querySelectorAll("#onglets a").forEach((a) => a.classList.toggle("actif", a.dataset.v === S.vue));
-	$("#btn-ajout").hidden = !S.token || S.vue === "reviser" || S.vue === "outils" || S.vue === "notes";
+	$("#btn-ajout").hidden = !S.token || S.vue === "reviser" || S.vue === "entreprise" || S.vue === "notes";
 	$("#onglets").hidden = !S.token;
 	$("#vue").innerHTML = S.token ? VUES[S.vue]() : ecranConnexion();
 	formules($("#vue"));
@@ -886,7 +885,7 @@ document.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-faite
 $("#btn-ajout").addEventListener("click", () => (S.vue === "taches" && S.segTaches === "partiels" ? formPartiel() : formTache()));
 window.addEventListener("hashchange", () => { window.scrollTo(0, 0); rendre(); });
 document.querySelector('#onglets a[data-v="reviser"]').addEventListener("click", () => { if (S.vue === "reviser" && !R.session) { R.ouvert = null; R.partiel = null; R.dossier = null; rendre(); } });
-document.querySelector('#onglets a[data-v="outils"]').addEventListener("click", () => { if (S.vue === "outils" && PY.ouvert) { PY.ouvert = false; rendre(); } });
+document.querySelector('#onglets a[data-v="entreprise"]').addEventListener("click", () => { if (S.vue === "entreprise" && !R.session && (PY.ouvert || R.ouvert)) { PY.ouvert = false; R.ouvert = null; rendre(); } });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") charger(); });
 window.addEventListener("online", () => charger());
 setInterval(() => { if (document.visibilityState === "visible") charger(); }, 5 * 60e3);

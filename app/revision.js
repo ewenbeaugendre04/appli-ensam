@@ -15,10 +15,10 @@ const R = {
 const BOITES = [0, 1, 3, 7, 16, 35]; // jours avant la prochaine révision, par boîte (méthode Leitner)
 const TYPES = {
 	flash: "Carte", definition: "Définition", equation: "Équation", fiche: "Fiche mémo", trous: "Texte à trous",
-	calcul: "Calcul", principe: "Principe à expliquer", resume: "Résumé à faire", qcm: "QCM", memoire: "Vidage de mémoire",
+	calcul: "Calcul", formule: "Formule à écrire", principe: "Principe à expliquer", resume: "Résumé à faire", qcm: "QCM", memoire: "Vidage de mémoire",
 };
 const RECALL = ["flash", "definition", "equation"];
-const EXOS = ["qcm", "trous", "calcul", "principe"];
+const EXOS = ["qcm", "trous", "calcul", "principe", "formule"];
 
 // ---------- Données ----------
 async function chargerRevision() {
@@ -101,10 +101,11 @@ function sauverProgres() {
 }
 // ---------- Semestres ----------
 // Un chapitre sans champ « semestre » date du semestre 5. Les cours de l'onglet Outils portent « outils: true ».
-const semestreDe = (ch) => (ch.outils ? "outils" : ch.semestre || "S5");
+// Les chapitres « entreprise: true » vivent dans l'onglet Entreprise, hors semestres
+const semestreDe = (ch) => (ch.entreprise ? "entreprise" : ch.semestre || "S5");
 const nomSemestre = (s) => "Semestre " + String(s).replace(/^S/, "");
 const chapitresDe = (sem) => Object.values(R.chap).filter((c) => semestreDe(c) === sem);
-const semestresArchives = () => [...new Set(Object.values(R.chap).map(semestreDe))].filter((s) => s !== "outils" && s !== semestreActuel()).sort();
+const semestresArchives = () => [...new Set(Object.values(R.chap).map(semestreDe))].filter((s) => s !== "entreprise" && s !== semestreActuel()).sort();
 const itemsDe = (chs) => chs.flatMap((ch) => (ch.items || []).map((it) => ({ ch, it, k: cle(ch.id, it.id) })));
 
 const cle = (chapId, itemId) => `${chapId}:${itemId}`;
@@ -119,6 +120,8 @@ function noter(k, niveau) {
 	S.data.progres[k] = p;
 	sauverProgres();
 }
+// Peut-on demander de l'écrire ? (éléments « formule » et équations lisibles par l'éditeur)
+const ecrivable = (x) => (x.it.type === "formule" || x.it.type === "equation") && !!cibleDe(x.it);
 const estDu = (k) => { const p = S.data.progres[k]; return !p || !p.prochaine || p.prochaine <= auj(); };
 const tousItems = () => itemsDe(chapitresDe(semestreActuel()));
 function maitrise(ch) {
@@ -307,8 +310,8 @@ function niveauAutorise(ch) {
 }
 // Score de tri : plus il est petit, plus l'élément passe en premier (peu maîtrisé, niveau accessible)
 // Priorité à la compréhension : formules, phénomènes, exercices (surtout ceux du cours et des TD) avant le par-cœur
-const POIDS_TYPE = { calcul: -1.5, equation: -1.2, principe: -1.2, qcm: -0.4, trous: 0, resume: 0.3, memoire: 0.3, flash: 0.7, definition: 0.9, fiche: 1.5 };
-const estComprendre = (it) => ["calcul", "equation", "principe"].includes(it.type) || !!it.td || !!it.phenomene;
+const POIDS_TYPE = { formule: -1.3, calcul: -1.5, equation: -1.2, principe: -1.2, qcm: -0.4, trous: 0, resume: 0.3, memoire: 0.3, flash: 0.7, definition: 0.9, fiche: 1.5 };
+const estComprendre = (it) => ["calcul", "equation", "formule", "principe"].includes(it.type) || !!it.td || !!it.phenomene;
 function scoreItem(x, cache = {}) {
 	if (!(x.ch.id in cache)) cache[x.ch.id] = niveauAutorise(x.ch);
 	const boite = (S.data.progres[x.k] || {}).boite || 0;
@@ -399,7 +402,10 @@ function carteItem(ch, it, mode = "liste") {
 		case "fiche":
 			return `<div class="r-carte">${tete}<h3>${h(it.titre)}</h3><div class="r-md">${md(it.contenu)}</div>
 ${src(it, ch)}</div>`;
+		case "formule":
+			return `<div class="r-carte">${tete}<div class="r-md">${md(it.question)}</div>${figure(it)}${zoneFormule(ch, it)}${indices ? `<div class="r-actions">${indices}</div>` : ""}${blocAide(ch, it, k)}</div>`;
 		case "equation":
+			if (mode === "ecrire") return `<div class="r-carte">${tete}<h3>${h(it.nom)}</h3><div class="r-md">${md(it.question || "Écris la formule.")}</div>${zoneFormule(ch, it)}${blocAide(ch, it, k)}</div>`;
 			if (mode === "session") return `<div class="r-carte">${tete}<h3>${h(it.nom)}</h3>${it.quand ? `<p class="petit">${h(it.quand)}</p>` : ""}
 				<div class="r-md">${md(it.question || "Écris la formule de tête (sur papier ou dans ta tête), puis vérifie.")}</div><div class="r-cache" id="v-${h(k)}" hidden>${formuleBloc(it)}</div>
 				<div class="r-actions"><button class="bouton plein" data-r-montrer="${h(k)}">Voir la formule</button></div>${notation(k)}${blocAide(ch, it, k)}</div>`;
@@ -531,11 +537,14 @@ function notation(k) {
 }
 
 // ---------- Vues ----------
-function vueReviser() {
+// Réviser et Entreprise partagent les mêmes écrans ; seule la liste des chapitres change
+function vueReviser(espace = "reviser") {
 	R.notes = {};
-	if (R.session) return vueSession();
+	if (R.session && R.session.espace === espace) return vueSession();
+	const ouvert = R.ouvert && R.chap[R.ouvert];
+	if (ouvert && !!ouvert.entreprise === (espace === "entreprise")) return vueChapitre(ouvert);
+	if (espace === "entreprise") return vueEntreprise();
 	if (R.partiel) { const p = trouverPartiel(R.partiel); if (p) return vuePartiel(p); R.partiel = null; }
-	if (R.ouvert && R.chap[R.ouvert]) return vueChapitre(R.chap[R.ouvert]);
 	if (R.dossier) return vueDossier(R.dossier);
 	const chs = chapitresDe(semestreActuel()).filter((c) => !c.partiel);
 	const dus = tousItems().filter((x) => (RECALL.includes(x.it.type) || EXOS.includes(x.it.type)) && estDu(x.k));
@@ -551,6 +560,7 @@ function vueReviser() {
 			</div>
 			<div class="rang"><button class="bouton large" data-r-session="comprendre">🔬 Comprendre : phénomènes, formules, TD</button></div>
 			<div class="rang"><button class="bouton large" data-r-session="melange">🔀 Session mélangée</button><button class="bouton large" data-r-prochain-partiel>🎯 Prochain partiel</button></div>
+			<button class="bouton large" data-r-session="formules">✏️ Écrire les formules</button>
 			<button class="bouton large" data-r-repartition>⚖️ Répartition des matières : ${repartitionManuelle() ? "personnalisée" : "automatique"}</button>` : `<section class="carte"><h2>${h(nomSemestre(semestreActuel()))}</h2><p class="vide">Pas encore de fiche. Elles arrivent au fur et à mesure de tes cours.</p></section>`}
 			${semestresArchives().map((sem) => { const l = chapitresDe(sem); return `<div class="ligne cliquable dossier" data-r-dossier="${h(sem)}"><div class="py-logo">📁</div><div class="corps"><div class="t">${h(nomSemestre(sem))}</div><div class="s">${l.length} chapitres conservés · maîtrise ${preparation(l)}%</div></div><div class="petit">›</div></div>`; }).join("")}
 			${(() => { const ps = partielsTous().filter((p) => jourCle(p.debut) >= auj()); return ps.length ? `<section class="carte"><h2>Mes partiels</h2>${ps.map((p) => { const n = joursEntre(auj(), jourCle(p.debut)), pr = preparation(chapitresPartiel(p)); return `<div class="ligne cliquable" data-partiel-voir="${h(p.id)}"><div class="compte ${n <= 7 ? "proche" : ""}"><b>${n === 0 ? "Auj." : "J-" + n}</b><small>${fmt(p.debut, { day: "numeric", month: "short" })}</small></div><div class="corps"><div class="t">${h(p.titre)}</div><div class="s">${h(p.matiere || "matière à préciser")}${p.description ? " · 📋 attendus" : ""}</div><div class="r-barre"><span style="width:${pr}%"></span></div></div><div class="petit">${pr}%</div></div>`; }).join("")}</section>` : ""; })()}
@@ -562,10 +572,10 @@ function vueReviser() {
 const ligneChapitre = (ch) => {
 	const m = maitrise(ch), j = partielDe(ch);
 	return `<div class="ligne barre cliquable" style="--c:${couleur(ch.ue)}" data-r-ouvrir="${h(ch.id)}"><div class="corps"><div class="t">${h(ch.titre)}</div>
-		<div class="s">${h(ch.matiere || "")}${j != null ? ` · <span class="${j <= 14 ? "retard" : ""}">partiel J-${j}</span>` : ""}</div>
+		<div class="s">${h(ch.matiere !== ch.ue ? ch.matiere || "" : "")}${j != null ? ` · <span class="${j <= 14 ? "retard" : ""}">partiel J-${j}</span>` : ""}</div>
 		<div class="r-barre"><span style="width:${m}%"></span></div></div><div class="petit">${m}%</div></div>`;
 };
-const cartesUe = (parUe) => Object.entries(parUe).map(([ue, liste]) => { const u = uesToutes().find((x) => x.code === ue); return `<section class="carte"><h2>${h(ue)} · ${h(u?.nom || "")}</h2>${liste.map(ligneChapitre).join("")}</section>`; }).join("");
+const cartesUe = (parUe) => Object.entries(parUe).map(([ue, liste]) => { const u = liste[0]?.entreprise ? null : uesToutes().find((x) => x.code === ue); return `<section class="carte"><h2>${h(ue)}${u?.nom ? " · " + h(u.nom) : ""}</h2>${liste.map(ligneChapitre).join("")}</section>`; }).join("");
 
 // Dossier d'un semestre terminé : les fiches et la progression sont gardées telles quelles
 function vueDossier(sem) {
@@ -574,7 +584,7 @@ function vueDossier(sem) {
 	const modules = chs.filter((c) => c.partiel);
 	return `<button class="bouton petit-b" data-r-retour>‹ Révisions</button>
 		<section class="carte" style="margin-top:12px"><h2>📁 ${h(nomSemestre(sem))}</h2><p class="petit">Semestre terminé : ces fiches ne sont plus dans tes révisions du jour, mais tu peux toujours les travailler.</p>
-		<div class="r-actions"><button class="bouton plein" data-r-session="archive:${h(sem)}">🔀 Session sur le ${h(nomSemestre(sem).toLowerCase())}</button></div></section>
+		<div class="r-actions"><button class="bouton plein" data-r-session="archive:${h(sem)}">🔀 Session sur le ${h(nomSemestre(sem).toLowerCase())}</button><button class="bouton" data-r-session="formules:${h(sem)}">✏️ Écrire les formules</button></div></section>
 		<div class="grille deux" style="margin-top:14px">${cartesUe(parUe)}
 		${modules.length ? `<section class="carte"><h2>Préparations de partiels</h2>${modules.map(ligneChapitre).join("")}</section>` : ""}</div>`;
 }
@@ -613,21 +623,23 @@ function vueChapitre(ch) {
 	const par = (t) => (ch.items || []).filter((it) => it.type === t);
 	const bloc = (titre, liste, mode = "liste") => (liste.length ? `<h2 class="section-titre r-sec">${titre}</h2><div class="grille">${liste.slice().sort((a, b) => niveauDe(a) - niveauDe(b)).map((it) => carteItem(ch, it, mode)).join("")}</div>` : "");
 	const m = maitrise(ch), j = partielDe(ch), na = niveauAutorise(ch);
-	return `<button class="bouton petit-b" data-r-retour>‹ Révisions</button>
+	return `<button class="bouton petit-b" data-r-retour>‹ ${ch.entreprise ? "Entreprise" : "Révisions"}</button>
 		<div class="carte r-entete" style="--c:${couleur(ch.ue)};margin-top:12px">
-			<div class="petit">${h(ch.ue)}${ch.matiere ? " / " + h(ch.matiere) : ""}${j != null ? ` · partiel J-${j}` : ""} · niveau ${NIVEAUX[na]} ${na < 3 ? `(le niveau suivant s'ouvre à ${na === 1 ? 35 : 70} % de maîtrise)` : "(tout est ouvert)"}</div>
+			<div class="petit">${h(ch.ue)}${ch.matiere && ch.matiere !== ch.ue ? " / " + h(ch.matiere) : ""}${j != null ? ` · partiel J-${j}` : ""} · niveau ${NIVEAUX[na]} ${na < 3 ? `(le niveau suivant s'ouvre à ${na === 1 ? 35 : 70} % de maîtrise)` : "(tout est ouvert)"}</div>
 			<h3 style="font:700 22px var(--titre);margin:4px 0 8px">${h(ch.titre)}</h3>
 			<div class="r-barre"><span style="width:${m}%"></span></div><div class="petit" style="margin-top:4px">Maîtrise ${m}%${(ch.sources || []).map((s) => s.url ? ` · <a href="${h(s.url)}" target="_blank" rel="noopener">${h(s.fichier)}</a>` : "").join("")}</div>
 			<div class="r-actions" style="margin-top:12px">
 				<button class="bouton plein" data-r-session="cartes:${h(ch.id)}">🃏 Cartes</button>
 				<button class="bouton plein" data-r-session="exos:${h(ch.id)}">✍️ Exercices</button>
 				<button class="bouton" data-r-session="tout:${h(ch.id)}">Tout le chapitre</button>
+				${itemsDe([ch]).some(ecrivable) ? `<button class="bouton" data-r-session="ecrire:${h(ch.id)}">✏️ Écrire les formules</button>` : ""}
 			</div>
 		</div>
-		${bloc("Fiche mémo", par("fiche"))}
+		${bloc(ch.entreprise ? "Cours" : "Fiche mémo", par("fiche"))}
 		${bloc("Équations importantes", par("equation"))}
 		${bloc("Définitions", par("definition"))}
 		${bloc("Cartes", par("flash"), "session")}
+		${bloc("Formules à écrire", par("formule"))}
 		${bloc("QCM", par("qcm"))}
 		${bloc("Textes à trous", par("trous"))}
 		${bloc("Calculs", par("calcul"))}
@@ -648,7 +660,7 @@ function vueSession() {
 	return `<div class="nav-semaine"><button class="bouton petit-b" data-r-fin>✕ Quitter</button><strong>${h(s.titre)}</strong><span class="petit">${s.i + 1}/${s.cles.length}</span></div>
 		<div class="r-barre" style="margin:6px 0 14px"><span style="width:${Math.round((100 * s.i) / s.cles.length)}%"></span></div>
 		<div class="petit" style="margin-bottom:6px">${h(x.ch.titre)}</div>
-		${carteItem(x.ch, x.it, "session")}
+		${carteItem(x.ch, x.it, s.ecrire && x.it.type === "equation" ? "ecrire" : "session")}
 		<div class="r-actions" style="margin-top:14px"><button class="bouton large ${s.repondu ? "plein" : ""}" data-r-suivant>${s.repondu ? "Suivant ›" : "Passer ›"}</button></div>`;
 }
 
@@ -734,7 +746,7 @@ function feuilleRepartition() {
 
 function demarrerSession(type) {
 	const now = auj();
-	let liste = [], titre = "";
+	let liste = [], titre = "", espace = "reviser", ecrire = false;
 	const melanger = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 	const travail = (x) => RECALL.includes(x.it.type) || EXOS.includes(x.it.type);
 	if (type === "dus") {
@@ -744,9 +756,23 @@ function demarrerSession(type) {
 	} else if (type === "comprendre") {
 		titre = "Comprendre";
 		liste = melanger(tirage(tousItems().filter((x) => estComprendre(x.it)), 15));
-	} else if (type.startsWith("archive:") || type === "outils") {
-		const sem = type === "outils" ? "outils" : type.slice(8);
-		titre = sem === "outils" ? "Outils" : nomSemestre(sem);
+	} else if (type.split(":")[0] === "formules" || type.startsWith("ecrire:")) {
+		const [mode, id] = type.split(":");
+		const base = mode === "ecrire" ? itemsDe([R.chap[id]]) : id === "entreprise" ? itemsDe(chapitresDe(id)) : itemsDe(chapitresDe(id || semestreActuel()));
+		ecrire = true; titre = "Écrire les formules";
+		if (id === "entreprise" || R.chap[id]?.entreprise) espace = "entreprise";
+		liste = melanger(base.filter(ecrivable)).sort((a, b) => scoreItem(a) - scoreItem(b) + (Math.random() - 0.5) * 3).slice(0, 15);
+		liste = melanger(liste);
+	} else if (type.startsWith("ent:")) {
+		const mode = type.slice(4), tout = itemsDe(chapitresDe("entreprise")).filter(travail);
+		espace = "entreprise";
+		titre = mode === "dus" ? "À revoir" : mode === "comprendre" ? "Comprendre" : "Session mélangée";
+		const base = mode === "dus" ? tout.filter((x) => estDu(x.k)) : mode === "comprendre" ? tout.filter((x) => estComprendre(x.it)) : tout;
+		liste = melanger(base).sort((a, b) => scoreItem(a) - scoreItem(b) + (Math.random() - 0.5) * 3).slice(0, 20);
+		liste = melanger(liste);
+	} else if (type.startsWith("archive:")) {
+		const sem = type.slice(8);
+		titre = nomSemestre(sem);
 		liste = melanger(itemsDe(chapitresDe(sem)).filter(travail)).sort((a, b) => scoreItem(a) - scoreItem(b) + (Math.random() - 0.5) * 3).slice(0, 20);
 		liste = melanger(liste);
 	} else if (type === "melange") {
@@ -779,13 +805,14 @@ function demarrerSession(type) {
 	} else {
 		const [mode, id] = type.split(":");
 		const ch = R.chap[id];
+		if (ch.entreprise) espace = "entreprise";
 		titre = mode === "cartes" ? "Cartes" : mode === "exos" ? "Exercices" : ch.titre;
 		liste = (ch.items || []).map((it) => ({ ch, it, k: cle(ch.id, it.id) })).filter((x) => (mode === "cartes" ? RECALL.includes(x.it.type) : mode === "exos" ? EXOS.includes(x.it.type) : x.it.type !== "fiche"));
 		if (mode === "cartes") liste = melanger(liste);
 	}
 	if (!liste.length) { alerteDouce("Rien à réviser ici pour l'instant."); return; }
-	R.session = { titre, cles: liste.map((x) => x.k), i: 0, bons: 0, repondu: false };
-	location.hash = "#reviser";
+	R.session = { titre, cles: liste.map((x) => x.k), i: 0, bons: 0, repondu: false, espace, ecrire };
+	location.hash = "#" + espace;
 	rendre();
 	window.scrollTo(0, 0);
 }
@@ -857,12 +884,11 @@ document.addEventListener("click", (e) => {
 	const el = e.target.closest("[data-r-ouvrir],[data-r-dossier],[data-r-retour],[data-r-session],[data-r-prochain-partiel],[data-r-modif-partiel],[data-r-repartition],[data-r-fin],[data-r-suivant],[data-r-montrer],[data-r-note],[data-r-qcm],[data-r-trous],[data-r-calcul],[data-r-solution],[data-r-indice],[data-r-comparer],[data-r-envoyer],[data-r-claude-txt],[data-r-chrono]");
 	if (!el) return;
 	const d = el.dataset;
-	if (d.rOuvrir) { R.ouvert = d.rOuvrir; R.session = null; location.hash = "#reviser"; rendre(); window.scrollTo(0, 0); return; }
+	if (d.rOuvrir) { R.ouvert = d.rOuvrir; R.session = null; location.hash = R.chap[d.rOuvrir]?.entreprise ? "#entreprise" : "#reviser"; rendre(); window.scrollTo(0, 0); return; }
 	if (d.rDossier) { R.dossier = d.rDossier; rendre(); window.scrollTo(0, 0); return; }
 	if ("rRetour" in d) {
-		const outil = R.chap[R.ouvert]?.outils;
 		if (R.ouvert) R.ouvert = null; else if (R.partiel) R.partiel = null; else R.dossier = null;
-		if (outil) location.hash = "#outils"; else rendre();
+		rendre();
 		window.scrollTo(0, 0); return;
 	}
 	if (d.rSession) return demarrerSession(d.rSession);
