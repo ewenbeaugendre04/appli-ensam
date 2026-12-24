@@ -3,7 +3,7 @@
 // Python tourne dans le navigateur (Pyodide, dans un Worker). Code_Aster et Salome sont simulés
 // (py/simu.py) : mêmes commandes et mots-clés, erreurs typiques, résultats analytiques.
 
-const PY = { worker: null, attente: new Map(), n: 0, pret: false, chargement: null, exos: null, fait: null, code: {}, essais: {} };
+const PY = { ouvert: false, worker: null, attente: new Map(), n: 0, pret: false, chargement: null, exos: null, fait: null, code: {}, essais: {} };
 const PY_SIMU = new URL("py/simu.py", location.href).href;
 
 function pyWorker() {
@@ -70,7 +70,7 @@ function vuePython() {
 	const nbFait = PY.exos.filter((e) => pyAcquis(e.id)).length;
 	const aRevoir = PY.exos.filter((e) => pyEtat(e.id) && !pyAcquis(e.id));
 	const suivant = PY.exos.find((e) => !pyEtat(e.id));
-	return `<button class="bouton petit-b" data-r-retour>‹ Révisions</button>
+	return `<button class="bouton petit-b" data-py-quitter>‹ Outils</button>
 	<section class="carte py-tete"><h2>🐍 Python pour Salome-Meca et Code_Aster</h2>
 		<p>Exerce-toi en direct : tu écris le code, tu l'exécutes, il est corrigé tout de suite, avec les résultats et les graphiques. Code_Aster et Salome sont <b>simulés</b> : mêmes commandes et mots-clés que les vrais, mêmes erreurs typiques, mais des résultats analytiques au lieu d'un vrai calcul éléments finis.</p>
 		<div class="r-barre"><span style="width:${PY.exos.length ? Math.round((100 * nbFait) / PY.exos.length) : 0}%"></span></div>
@@ -233,11 +233,12 @@ function pyInserer(ta, txt) {
 }
 
 document.addEventListener("click", (ev) => {
-	const t = ev.target.closest("[data-py-ouvrir],[data-py-liste],[data-py-run],[data-py-ins],[data-py-indice],[data-py-solution],[data-py-reset],[data-py-module],[data-py-compris],[data-py-refaire]");
+	const t = ev.target.closest("[data-py-ouvrir],[data-py-liste],[data-py-run],[data-py-ins],[data-py-indice],[data-py-solution],[data-py-reset],[data-py-module],[data-py-quitter],[data-py-compris],[data-py-refaire]");
 	if (!t) return;
 	ev.preventDefault();
 	const d = t.dataset;
-	if ("pyModule" in d) { R.ouvert = "__python"; R.pyEx = null; R.session = null; rendre(); window.scrollTo(0, 0); pyCharger().then(() => R.ouvert === "__python" && rendre()); pyDemarrer().catch(() => {}); return; }
+	if ("pyModule" in d) { PY.ouvert = true; R.pyEx = null; rendre(); window.scrollTo(0, 0); pyCharger().then(() => PY.ouvert && rendre()); pyDemarrer().catch(() => {}); return; }
+	if ("pyQuitter" in d) { PY.ouvert = false; rendre(); window.scrollTo(0, 0); return; }
 	if (d.pyOuvrir) { R.pyEx = d.pyOuvrir; rendre(); window.scrollTo(0, 0); return; }
 	if ("pyListe" in d) { R.pyEx = null; rendre(); window.scrollTo(0, 0); return; }
 	if (d.pyRun) { pyLancer(d.pyRun === "verif"); return; }

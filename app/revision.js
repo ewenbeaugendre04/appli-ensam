@@ -8,6 +8,7 @@ const R = {
 	session: null, // { titre, cles:[], i, repondu }
 	ouvert: null, // id du chapitre affiché
 	partiel: null, // id du partiel affiché
+	dossier: null, // semestre terminé affiché ("S5")
 	brouillons: null,
 	chrono: null,
 };
@@ -98,6 +99,14 @@ function sauverProgres() {
 		} catch {}
 	}, 8000);
 }
+// ---------- Semestres ----------
+// Un chapitre sans champ « semestre » date du semestre 5. Les cours de l'onglet Outils portent « outils: true ».
+const semestreDe = (ch) => (ch.outils ? "outils" : ch.semestre || "S5");
+const nomSemestre = (s) => "Semestre " + String(s).replace(/^S/, "");
+const chapitresDe = (sem) => Object.values(R.chap).filter((c) => semestreDe(c) === sem);
+const semestresArchives = () => [...new Set(Object.values(R.chap).map(semestreDe))].filter((s) => s !== "outils" && s !== semestreActuel()).sort();
+const itemsDe = (chs) => chs.flatMap((ch) => (ch.items || []).map((it) => ({ ch, it, k: cle(ch.id, it.id) })));
+
 const cle = (chapId, itemId) => `${chapId}:${itemId}`;
 function item(k) { const [c, i] = k.split(":"); const ch = R.chap[c]; return ch && { ch, it: (ch.items || []).find((x) => x.id === i) }; }
 function noter(k, niveau) {
@@ -111,7 +120,7 @@ function noter(k, niveau) {
 	sauverProgres();
 }
 const estDu = (k) => { const p = S.data.progres[k]; return !p || !p.prochaine || p.prochaine <= auj(); };
-const tousItems = () => Object.values(R.chap).flatMap((ch) => (ch.items || []).map((it) => ({ ch, it, k: cle(ch.id, it.id) })));
+const tousItems = () => itemsDe(chapitresDe(semestreActuel()));
 function maitrise(ch) {
 	const its = (ch.items || []).filter((it) => RECALL.includes(it.type) || EXOS.includes(it.type));
 	if (!its.length) return 0;
@@ -119,20 +128,21 @@ function maitrise(ch) {
 	return Math.round((100 * s) / its.length);
 }
 function partielDe(ch) {
+	if (semestreDe(ch) !== semestreActuel()) return null;
 	const p = partielsTous().find((x) => jourCle(x.debut) >= auj() && x.matiere && appartient(x.matiere, ch.ue));
 	return p ? joursEntre(auj(), jourCle(p.debut)) : null;
 }
 
 // ---------- Partiels ----------
-function chapitresAuto(matiere) {
+function chapitresAuto(matiere, sem = semestreActuel()) {
 	if (!matiere) return [];
 	const [ue, sous] = matiere.split(" / ");
-	const chs = Object.values(R.chap).filter((c) => !c.partiel && c.ue === ue);
+	const chs = chapitresDe(sem).filter((c) => !c.partiel && c.ue === ue);
 	const precis = sous ? chs.filter((c) => norm(c.matiere) === norm(sous)) : [];
 	return precis.length ? precis : chs;
 }
 function chapitresPartiel(p) {
-	const base = Array.isArray(p.chapitres) && p.chapitres.length ? p.chapitres.map((id) => R.chap[id]).filter(Boolean) : chapitresAuto(p.matiere);
+	const base = Array.isArray(p.chapitres) && p.chapitres.length ? p.chapitres.map((id) => R.chap[id]).filter(Boolean) : chapitresAuto(p.matiere, semestreDuPartiel(p));
 	const dedie = Object.values(R.chap).find((c) => c.partiel === p.id);
 	return dedie ? [dedie, ...base.filter((c) => c !== dedie)] : base;
 }
@@ -525,35 +535,48 @@ function vueReviser() {
 	R.notes = {};
 	if (R.session) return vueSession();
 	if (R.partiel) { const p = trouverPartiel(R.partiel); if (p) return vuePartiel(p); R.partiel = null; }
-	if (R.ouvert === "__python") return vuePython();
 	if (R.ouvert && R.chap[R.ouvert]) return vueChapitre(R.chap[R.ouvert]);
-	const chs = Object.values(R.chap).filter((c) => !c.partiel);
-	if (!chs.length) return `<section class="carte"><h2>Révisions</h2><p class="vide">Aucun chapitre pour l'instant. Les contenus sont générés à partir de tes cours GoodNotes.</p></section>`;
+	if (R.dossier) return vueDossier(R.dossier);
+	const chs = chapitresDe(semestreActuel()).filter((c) => !c.partiel);
 	const dus = tousItems().filter((x) => (RECALL.includes(x.it.type) || EXOS.includes(x.it.type)) && estDu(x.k));
 	const rendus = (S.data.revision.rendus || []).slice().sort((a, b) => b.date.localeCompare(a.date));
 	const parUe = {};
 	for (const ch of chs) (parUe[ch.ue] ||= []).push(ch);
 	return `<div class="grille deux">
 		<div class="grille">
-			<div class="hero r-hero" data-r-session="dus">
+			${chs.length ? `<div class="hero r-hero" data-r-session="dus">
 				<div class="eti">Aujourd'hui</div>
 				<div class="nom">${dus.length ? `${Math.min(25, dus.length)} à revoir aujourd'hui` : "Tout est à jour 🎉"}</div>
 				<div class="info">${dus.length ? `Session de 25 max (${dus.length} en attente au total). Ce que tu oublies revient plus souvent.` : "Lance une session mélangée pour t'entraîner."}</div>
 			</div>
 			<div class="rang"><button class="bouton large" data-r-session="comprendre">🔬 Comprendre : phénomènes, formules, TD</button></div>
 			<div class="rang"><button class="bouton large" data-r-session="melange">🔀 Session mélangée</button><button class="bouton large" data-r-prochain-partiel>🎯 Prochain partiel</button></div>
-			<div class="ligne cliquable py-entree" data-py-module><div class="py-logo">🐍</div><div class="corps"><div class="t">Python · Salome-Meca &amp; Code_Aster</div><div class="s">Exercices en direct, corrigés, avec résultats et graphiques</div></div><div class="petit">›</div></div>
-			<button class="bouton large" data-r-repartition>⚖️ Répartition des matières : ${S.data.config.repartition?.mode === "manuel" ? "personnalisée" : "automatique"}</button>
+			<button class="bouton large" data-r-repartition>⚖️ Répartition des matières : ${repartitionManuelle() ? "personnalisée" : "automatique"}</button>` : `<section class="carte"><h2>${h(nomSemestre(semestreActuel()))}</h2><p class="vide">Pas encore de fiche. Elles arrivent au fur et à mesure de tes cours.</p></section>`}
+			${semestresArchives().map((sem) => { const l = chapitresDe(sem); return `<div class="ligne cliquable dossier" data-r-dossier="${h(sem)}"><div class="py-logo">📁</div><div class="corps"><div class="t">${h(nomSemestre(sem))}</div><div class="s">${l.length} chapitres conservés · maîtrise ${preparation(l)}%</div></div><div class="petit">›</div></div>`; }).join("")}
 			${(() => { const ps = partielsTous().filter((p) => jourCle(p.debut) >= auj()); return ps.length ? `<section class="carte"><h2>Mes partiels</h2>${ps.map((p) => { const n = joursEntre(auj(), jourCle(p.debut)), pr = preparation(chapitresPartiel(p)); return `<div class="ligne cliquable" data-partiel-voir="${h(p.id)}"><div class="compte ${n <= 7 ? "proche" : ""}"><b>${n === 0 ? "Auj." : "J-" + n}</b><small>${fmt(p.debut, { day: "numeric", month: "short" })}</small></div><div class="corps"><div class="t">${h(p.titre)}</div><div class="s">${h(p.matiere || "matière à préciser")}${p.description ? " · 📋 attendus" : ""}</div><div class="r-barre"><span style="width:${pr}%"></span></div></div><div class="petit">${pr}%</div></div>`; }).join("")}</section>` : ""; })()}
 			${rendus.length ? `<section class="carte"><h2>Mes rendus</h2>${rendus.slice(0, 5).map((r) => { const x = item(r.cle); return `<div class="ligne cliquable" data-r-ouvrir="${h(r.cle.split(":")[0])}"><div class="corps"><div class="t">${h(x?.it ? TYPES[x.it.type] + " · " + (x.ch.titre) : r.cle)}</div><div class="s">${r.statut === "en_attente" ? "⏳ En attente de validation" : r.statut === "valide" ? "✅ Validé" : "✏️ À retravailler"}${r.note != null ? ` · ${h(r.note)}/10` : ""}</div></div></div>`; }).join("")}</section>` : ""}
 		</div>
-		<div class="grille">${Object.entries(parUe).map(([ue, liste]) => `<section class="carte"><h2>${h(ue)} · ${h(ues().find((u) => u.code === ue)?.nom || "")}</h2>${liste.map((ch) => {
-			const m = maitrise(ch), j = partielDe(ch);
-			return `<div class="ligne barre cliquable" style="--c:${couleur(ch.ue)}" data-r-ouvrir="${h(ch.id)}"><div class="corps"><div class="t">${h(ch.titre)}</div>
-				<div class="s">${h(ch.matiere || "")}${j != null ? ` · <span class="${j <= 14 ? "retard" : ""}">partiel J-${j}</span>` : ""}</div>
-				<div class="r-barre"><span style="width:${m}%"></span></div></div><div class="petit">${m}%</div></div>`;
-		}).join("")}</section>`).join("")}</div>
+		<div class="grille">${cartesUe(parUe)}</div>
 	</div>`;
+}
+const ligneChapitre = (ch) => {
+	const m = maitrise(ch), j = partielDe(ch);
+	return `<div class="ligne barre cliquable" style="--c:${couleur(ch.ue)}" data-r-ouvrir="${h(ch.id)}"><div class="corps"><div class="t">${h(ch.titre)}</div>
+		<div class="s">${h(ch.matiere || "")}${j != null ? ` · <span class="${j <= 14 ? "retard" : ""}">partiel J-${j}</span>` : ""}</div>
+		<div class="r-barre"><span style="width:${m}%"></span></div></div><div class="petit">${m}%</div></div>`;
+};
+const cartesUe = (parUe) => Object.entries(parUe).map(([ue, liste]) => { const u = uesToutes().find((x) => x.code === ue); return `<section class="carte"><h2>${h(ue)} · ${h(u?.nom || "")}</h2>${liste.map(ligneChapitre).join("")}</section>`; }).join("");
+
+// Dossier d'un semestre terminé : les fiches et la progression sont gardées telles quelles
+function vueDossier(sem) {
+	const chs = chapitresDe(sem), parUe = {};
+	for (const ch of chs.filter((c) => !c.partiel)) (parUe[ch.ue] ||= []).push(ch);
+	const modules = chs.filter((c) => c.partiel);
+	return `<button class="bouton petit-b" data-r-retour>‹ Révisions</button>
+		<section class="carte" style="margin-top:12px"><h2>📁 ${h(nomSemestre(sem))}</h2><p class="petit">Semestre terminé : ces fiches ne sont plus dans tes révisions du jour, mais tu peux toujours les travailler.</p>
+		<div class="r-actions"><button class="bouton plein" data-r-session="archive:${h(sem)}">🔀 Session sur le ${h(nomSemestre(sem).toLowerCase())}</button></div></section>
+		<div class="grille deux" style="margin-top:14px">${cartesUe(parUe)}
+		${modules.length ? `<section class="carte"><h2>Préparations de partiels</h2>${modules.map(ligneChapitre).join("")}</section>` : ""}</div>`;
 }
 
 function vuePartiel(p) {
@@ -630,7 +653,9 @@ function vueSession() {
 }
 
 // ---------- Répartition des sessions par UE ----------
-function uesAvecChapitres() { return [...new Set(Object.values(R.chap).filter((c) => !c.partiel).map((c) => c.ue))]; }
+function uesAvecChapitres() { return [...new Set(chapitresDe(semestreActuel()).filter((c) => !c.partiel).map((c) => c.ue))]; }
+// Une répartition « à la main » ne vaut que pour le semestre où elle a été réglée
+const repartitionManuelle = () => { const r = S.data.config.repartition; return r?.mode === "manuel" && (r.semestre || "S5") === semestreActuel() ? r : null; };
 function repartitionAuto() {
 	const out = {};
 	const futurs = partielsTous().filter((p) => jourCle(p.debut) >= auj());
@@ -644,8 +669,8 @@ function repartitionAuto() {
 	return out;
 }
 function repartition() {
-	const r = S.data.config.repartition;
-	if (r && r.mode === "manuel" && r.parts) {
+	const r = repartitionManuelle();
+	if (r && r.parts) {
 		const tot = Object.values(r.parts).reduce((a, b) => a + b, 0);
 		if (tot > 0) return Object.fromEntries(uesAvecChapitres().map((u) => [u, (r.parts[u] || 0) / tot]));
 	}
@@ -678,7 +703,7 @@ function tirage(candidats, total) {
 	return out;
 }
 function feuilleRepartition() {
-	const r = S.data.config.repartition || { mode: "auto", parts: {} };
+	const r = repartitionManuelle() || { mode: "auto", parts: {} };
 	const auto = repartitionAuto(), ues_ = uesAvecChapitres();
 	const val = (u) => (r.mode === "manuel" && r.parts?.[u] != null ? r.parts[u] : Math.round(auto[u] * 100));
 	ouvrirFeuille(`<h3>Répartition des sessions</h3>
@@ -703,7 +728,7 @@ function feuilleRepartition() {
 		const mode = f.querySelector('[name="rep-mode"]:checked').value;
 		const parts = Object.fromEntries([...f.querySelectorAll("[data-ue]")].map((x) => [x.dataset.ue, Number(x.value)]));
 		fermerFeuille();
-		action(() => modifier("config.json", "config", (c) => ({ ...c, repartition: { mode, parts } }), "Répartition des révisions", { sansSynchro: true }));
+		action(() => modifier("config.json", "config", (c) => ({ ...c, repartition: { mode, parts, semestre: semestreActuel() } }), "Répartition des révisions", { sansSynchro: true }));
 	});
 }
 
@@ -719,6 +744,11 @@ function demarrerSession(type) {
 	} else if (type === "comprendre") {
 		titre = "Comprendre";
 		liste = melanger(tirage(tousItems().filter((x) => estComprendre(x.it)), 15));
+	} else if (type.startsWith("archive:") || type === "outils") {
+		const sem = type === "outils" ? "outils" : type.slice(8);
+		titre = sem === "outils" ? "Outils" : nomSemestre(sem);
+		liste = melanger(itemsDe(chapitresDe(sem)).filter(travail)).sort((a, b) => scoreItem(a) - scoreItem(b) + (Math.random() - 0.5) * 3).slice(0, 20);
+		liste = melanger(liste);
 	} else if (type === "melange") {
 		titre = "Session mélangée";
 		liste = melanger(tirage(tousItems().filter(travail), 20));
@@ -742,7 +772,7 @@ function demarrerSession(type) {
 		liste = l;
 	} else if (type === "partiel") {
 		const prochains = partielsTous().filter((p) => jourCle(p.debut) >= now && p.matiere);
-		const ue = prochains.map((p) => p.matiere.split(" / ")[0]).find((u) => Object.values(R.chap).some((c) => c.ue === u));
+		const ue = prochains.map((p) => p.matiere.split(" / ")[0]).find((u) => chapitresDe(semestreActuel()).some((c) => c.ue === u));
 		if (!ue) { alerteDouce("Aucun chapitre lié à tes prochains partiels pour l'instant."); return; }
 		titre = `Partiel ${ue}`;
 		liste = melanger(tousItems().filter((x) => x.ch.ue === ue && travail(x))).slice(0, 20);
@@ -824,11 +854,17 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- Évènements ----------
 document.addEventListener("click", (e) => {
-	const el = e.target.closest("[data-r-ouvrir],[data-r-retour],[data-r-session],[data-r-prochain-partiel],[data-r-modif-partiel],[data-r-repartition],[data-r-fin],[data-r-suivant],[data-r-montrer],[data-r-note],[data-r-qcm],[data-r-trous],[data-r-calcul],[data-r-solution],[data-r-indice],[data-r-comparer],[data-r-envoyer],[data-r-claude-txt],[data-r-chrono]");
+	const el = e.target.closest("[data-r-ouvrir],[data-r-dossier],[data-r-retour],[data-r-session],[data-r-prochain-partiel],[data-r-modif-partiel],[data-r-repartition],[data-r-fin],[data-r-suivant],[data-r-montrer],[data-r-note],[data-r-qcm],[data-r-trous],[data-r-calcul],[data-r-solution],[data-r-indice],[data-r-comparer],[data-r-envoyer],[data-r-claude-txt],[data-r-chrono]");
 	if (!el) return;
 	const d = el.dataset;
 	if (d.rOuvrir) { R.ouvert = d.rOuvrir; R.session = null; location.hash = "#reviser"; rendre(); window.scrollTo(0, 0); return; }
-	if ("rRetour" in d) { if (R.ouvert) R.ouvert = null; else R.partiel = null; rendre(); window.scrollTo(0, 0); return; }
+	if (d.rDossier) { R.dossier = d.rDossier; rendre(); window.scrollTo(0, 0); return; }
+	if ("rRetour" in d) {
+		const outil = R.chap[R.ouvert]?.outils;
+		if (R.ouvert) R.ouvert = null; else if (R.partiel) R.partiel = null; else R.dossier = null;
+		if (outil) location.hash = "#outils"; else rendre();
+		window.scrollTo(0, 0); return;
+	}
 	if (d.rSession) return demarrerSession(d.rSession);
 	if ("rRepartition" in d) return feuilleRepartition();
 	if ("rProchainPartiel" in d) { const p = partielsTous().find((x) => jourCle(x.debut) >= auj()); if (!p) { alerteDouce("Aucun partiel à venir."); return; } R.partiel = p.id; rendre(); window.scrollTo(0, 0); return; }

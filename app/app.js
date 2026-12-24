@@ -126,6 +126,7 @@ async function charger() {
 		S.etatG1 = (config.groupes || []).some((g) => g.id === "g1") ? await lire("groupes/g1/etat-site.json", null).catch(() => null) : null;
 		S.horsLigne = false;
 		await chargerRevision().catch(() => {});
+		await chargerOutils().catch(() => {});
 		sauverCache();
 	} catch (err) {
 		if (err.auth) { bandeau("Code d'accès refusé ou expiré : mets-le à jour dans Réglages."); }
@@ -135,6 +136,7 @@ async function charger() {
 	bandeau(null);
 	// Ne pas effacer une réponse en cours de saisie pendant une révision
 	if (S.vue === "reviser" && (R.session || R.ouvert)) return;
+	if (S.vue === "outils" && (PY.ouvert || document.activeElement?.id === "outils-drive")) return;
 	rendre();
 }
 
@@ -150,12 +152,45 @@ async function action(fn) {
 function alerteDouce(msg) { bandeau(msg); setTimeout(() => bandeau(null), 5000); }
 
 // ---------- Matières ----------
-const ues = () => S.data.config.ues || [];
+// config.ues décrit le semestre 5. Pour les semestres suivants, les UE apparaissent toutes seules
+// dès qu'un cours Lise les mentionne (FITE_S6_MDSI_…), en reprenant le nom et les matières déjà connus.
+// config.semestres.S6.ues, s'il existe, prend le dessus.
+const SEMESTRE_DEBUT = "2026-12-19"; // tout ce qui suit appartient au semestre en cours
+const semestreActuel = () => S.data.config.semestre || "S6";
+const semestreDeTexte = (t) => { const m = String(t || "").match(/(?:[_-]S|SEMESTRE )(\d+)(?!\d)/i); return m ? "S" + m[1] : ""; };
+const semestreDuCours = (e) => semestreDeTexte(`${e.code || ""} ${e.groupes || ""}`) || (e.debut < SEMESTRE_DEBUT ? "S5" : semestreActuel());
+function semestreDuPartiel(p) {
+	const ev = p.liseUid && (S.data.events.events || []).find((e) => e.uid === p.liseUid);
+	if (ev) return semestreDuCours(ev);
+	return p.debut && p.debut < SEMESTRE_DEBUT ? "S5" : semestreActuel();
+}
+let uesMemo = { cle: null, liste: [] };
+function ues() {
+	const cfg = S.data.config, sem = semestreActuel(), base = cfg.ues || [];
+	if (cfg.semestres?.[sem]?.ues) return cfg.semestres[sem].ues;
+	if (sem === "S5") return base;
+	if (uesMemo.cle?.[0] === S.data.events && uesMemo.cle[1] === base && uesMemo.cle[2] === sem) return uesMemo.liste;
+	const vues = new Map();
+	for (const e of S.data.events.events || []) {
+		const code = String(e.code || "").match(new RegExp(`[_-]${sem}[_-]+([A-Z][A-Z0-9]{1,4})(?=[_\\s-])`))?.[1];
+		if (!code || vues.has(code) || /^(GIM\d*|FITE|FIP)$/.test(code)) continue;
+		const connu = base.find((u) => u.code === code);
+		vues.set(code, { code, nom: connu?.nom || String(e.module || code).replace(/ - (Enseignement|Projet).*$/, ""), matieres: (connu?.matieres || []).map(({ drive, ...m }) => m) });
+	}
+	const rang = (c) => { const i = base.findIndex((u) => u.code === c); return i < 0 ? 99 : i; };
+	uesMemo = { cle: [S.data.events, base, sem], liste: [...vues.values()].sort((a, b) => rang(a.code) - rang(b.code)) };
+	return uesMemo.liste;
+}
+// Toutes les UE connues (anciens semestres compris) : noms, couleurs, classement des anciens cours
+function uesToutes() {
+	const base = S.data.config.ues || [];
+	return [...base, ...ues().filter((u) => !base.some((b) => b.code === u.code))];
+}
 function matiereDe(ev) {
 	const map = S.data.config.modules || {};
 	if (ev.module && map[ev.module]) return map[ev.module];
 	const txt = `${ev.module} ${ev.titre} ${ev.code || ""}`.toUpperCase();
-	for (const ue of ues()) {
+	for (const ue of uesToutes()) {
 		for (const m of ue.matieres || []) if (m.motsCles?.some((k) => txt.includes(k.toUpperCase()))) return `${ue.code} / ${m.nom}`;
 		if (txt.includes(ue.code.toUpperCase())) return ue.code;
 	}
@@ -187,7 +222,7 @@ const salle = (x) => (x || "").replace(/^PA_/, "").replace(/_/g, " ");
 const PALETTE = ["#8a1c2c", "#2f6f9f", "#2e7d5b", "#b7791f", "#6b4fa0", "#c2412d", "#2b8a8a", "#9a4f7a", "#5b6b2f", "#44617a"];
 function couleur(lib) {
 	if (!lib) return "#8a8079";
-	const i = ues().findIndex((u) => u.code === lib.split(" / ")[0]);
+	const i = uesToutes().findIndex((u) => u.code === lib.split(" / ")[0]);
 	return i < 0 ? "#8a8079" : PALETTE[i % PALETTE.length];
 }
 function ligneCours(e) {
@@ -314,9 +349,9 @@ const notesNouvelles = () => { const v = store.get("ae.notesVues", ""); return v
 // UE d'une note à partir de son code Lise (ex. FITE_S7_MATA_DS1 → MATI si « MAT » correspond)
 function ueDeNote(x) {
 	const segs = String(x.code || "").toUpperCase().split(/[_\-\s]+/);
-	for (const u of ues()) { const n = String(u.code || "").toUpperCase(); if (n && segs.some((s) => s === n || (s.length >= 3 && n.length >= 3 && s.slice(0, 3) === n.slice(0, 3)))) return u.code; }
+	for (const u of uesToutes()) { const n = String(u.code || "").toUpperCase(); if (n && segs.some((s) => s === n || (s.length >= 3 && n.length >= 3 && s.slice(0, 3) === n.slice(0, 3)))) return u.code; }
 	const lib = String(x.libelle || "").toUpperCase();
-	for (const u of ues()) for (const m of u.matieres || []) if ((m.motsCles || [m.nom]).some((c) => c && lib.includes(String(c).toUpperCase()))) return u.code;
+	for (const u of uesToutes()) for (const m of u.matieres || []) if ((m.motsCles || [m.nom]).some((c) => c && lib.includes(String(c).toUpperCase()))) return u.code;
 	return segs.find((s) => /^[A-Z]{3,5}$/.test(s) && !/^(FITE|GIM|DS|TP|TD|EXAM|CC)$/.test(s)) || "Autres";
 }
 
@@ -453,14 +488,19 @@ const VUES = {
 		const C = S.data.coefs || { notes: {}, ues: {} };
 		const coefNote = (x) => C.notes?.[x.code] ?? 1;
 		const coefUe = (g) => C.ues?.[g] ?? 1;
+		// Une moyenne par semestre : les notes du semestre 5 ne se mélangent pas avec celles du 6
+		const semNote = (x) => semestreDeTexte(x.code) || "S5";
+		const sems = [...new Set(n.notes.map(semNote))].sort();
+		const semVu = sems.includes(S.notesSem) ? S.notesSem : sems[sems.length - 1];
+		const notesSem = n.notes.filter((x) => semNote(x) === semVu);
 		const groupes = new Map();
-		for (const x of n.notes) { const g = ueDeNote(x); if (!groupes.has(g)) groupes.set(g, []); groupes.get(g).push(x); }
+		for (const x of notesSem) { const g = ueDeNote(x); if (!groupes.has(g)) groupes.set(g, []); groupes.get(g).push(x); }
 		// moyenne pondérée : Σ note × coef / Σ coef (coef 0 = ne compte pas)
 		const moyUe = (l) => { let s = 0, c = 0; for (const x of l) if (typeof x.note === "number" && coefNote(x) > 0) { s += x.note * coefNote(x); c += coefNote(x); } return c ? s / c : null; };
 		let sg = 0, cg = 0;
 		for (const [g, l] of groupes) { const m = moyUe(l); if (m != null && coefUe(g) > 0) { sg += m * coefUe(g); cg += coefUe(g); } }
 		const total = cg ? sg / cg : null;
-		const nbComptees = n.notes.filter((x) => typeof x.note === "number" && coefNote(x) > 0 && coefUe(ueDeNote(x)) > 0).length;
+		const nbComptees = notesSem.filter((x) => typeof x.note === "number" && coefNote(x) > 0 && coefUe(ueDeNote(x)) > 0).length;
 		const perso = Object.keys(C.notes || {}).length + Object.keys(C.ues || {}).length > 0;
 		const fmtN = (v) => (v == null ? "–" : v.toLocaleString("fr-FR", { maximumFractionDigits: 2 }));
 		const dateTri = (d) => d.split("/").reverse().join("");
@@ -469,12 +509,12 @@ const VUES = {
 			<div class="petit">${h(x.date)}${x.enseignants ? " · " + h(x.enseignants) : ""}${x.absence && x.absence !== "Non" ? " · absence : " + h(x.absence) : ""}${!edit && coefNote(x) !== 1 ? ` · coef ${fmtN(coefNote(x))}` : ""}</div>${x.commentaire ? `<div class="petit note-com">« ${h(x.commentaire)} »</div>` : ""}</div>
 			${edit ? champ("notes", x.code, coefNote(x)) : ""}<div class="note-val ${typeof x.note === "number" ? (x.note >= 10 ? "ok" : "ko") : ""}">${typeof x.note === "number" ? fmtN(x.note) : h(x.brut || "–")}</div></div>`;
 		setTimeout(() => store.set("ae.notesVues", new Date().toISOString()), 1500);
-		return `<section class="carte notes-tete"><div><div class="petit">Moyenne ${perso ? "pondérée" : "simple"} · ${nbComptees} note${nbComptees > 1 ? "s" : ""}</div><div class="notes-moy ${total >= 10 ? "ok" : "ko"}">${fmtN(total)}<span>/20</span></div></div>
+		return `${sems.length > 1 ? `<div class="segments">${sems.map((s) => `<button data-notes-sem="${h(s)}" class="${s === semVu ? "actif" : ""}">${h(nomSemestre(s))}</button>`).join("")}</div>` : ""}<section class="carte notes-tete"><div><div class="petit">Moyenne ${perso ? "pondérée" : "simple"} · ${nbComptees} note${nbComptees > 1 ? "s" : ""}</div><div class="notes-moy ${total >= 10 ? "ok" : "ko"}">${fmtN(total)}<span>/20</span></div></div>
 			<div class="notes-tete-d"><button class="bouton ${edit ? "plein" : ""} petit-b" data-coefs="${edit ? "ok" : "edit"}">${edit ? "✓ Enregistrer" : "⚖️ Coefficients"}</button>
 			<div class="petit">${perso ? "Avec tes coefficients." : "Sans coefficients : indicatif."}${n.majLe ? "<br>Dernier changement " + h(fmt(n.majLe, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) : ""}</div></div></section>
 		${edit ? `<p class="aide-coefs petit">Mets le coefficient de chaque note, et celui de chaque UE (crédits ECTS par exemple). <b>0</b> = ne compte pas dans la moyenne (ex. notes de concours). La moyenne de l'UE pondère ses notes, la moyenne générale pondère les UE.</p>` : ""}
 		${n.etat && !n.etat.ok ? `<p class="avert-txt">Synchro des notes en échec : ${h(n.etat.message)}</p>` : ""}
-		${[...groupes].sort((a, b) => a[0].localeCompare(b[0])).map(([g, l]) => { const nomUe = ues().find((u) => u.code === g)?.nom; return `<section class="carte"><h2 style="--c:${couleur(g)}" class="note-ue${coefUe(g) === 0 ? " exclue" : ""}"><span class="note-ue-nom">${h(g)}${nomUe ? ` · ${h(nomUe)}` : ""}</span>${edit ? champ("ues", g, coefUe(g)) : `<span class="petit">moy. ${fmtN(moyUe(l))}${coefUe(g) !== 1 ? ` · coef ${fmtN(coefUe(g))}` : ""}</span>`}</h2>
+		${[...groupes].sort((a, b) => a[0].localeCompare(b[0])).map(([g, l]) => { const nomUe = uesToutes().find((u) => u.code === g)?.nom; return `<section class="carte"><h2 style="--c:${couleur(g)}" class="note-ue${coefUe(g) === 0 ? " exclue" : ""}"><span class="note-ue-nom">${h(g)}${nomUe ? ` · ${h(nomUe)}` : ""}</span>${edit ? champ("ues", g, coefUe(g)) : `<span class="petit">moy. ${fmtN(moyUe(l))}${coefUe(g) !== 1 ? ` · coef ${fmtN(coefUe(g))}` : ""}</span>`}</h2>
 			${l.sort((a, b) => dateTri(b.date).localeCompare(dateTri(a.date))).map(ligne).join("")}</section>`; }).join("")}`;
 	},
 
@@ -530,43 +570,14 @@ const VUES = {
 			${faites.length ? `<details style="margin-top:16px" ${S.voirFaites ? "open" : ""} data-faites><summary class="petit">Terminées (${faites.length})</summary><div class="carte" style="margin-top:8px">${faites.slice(0, 40).map(ligneTache).join("")}</div></details>` : ""}`;
 	},
 
-	matieres() {
-		const now = new Date().toISOString();
-		const nonClasses = [...new Set(cours().filter((e) => e.module && !matiereDe(e)).map((e) => e.module))].sort();
-		let html = "";
-		for (const ue of ues()) {
-			const prochains = cours().filter((e) => e.debut > now && appartient(matiereDe(e), ue.code)).slice(0, 3);
-			const ts = tachesOuvertes().filter((t) => t.matiere && appartient(t.matiere, ue.code));
-			const nCours = cours().filter((e) => e.debut > now && appartient(matiereDe(e), ue.code)).length;
-			html += `<details class="carte ue" style="--c:${couleur(ue.code)}"><summary>
-				<span style="display:flex;gap:12px;align-items:center"><span class="pastille-ue">${h(ue.code)}</span><span><span class="ue-nom">${h(ue.nom || ue.code)}</span><br><span class="petit">${nCours} cours à venir${ts.length ? ` · ${ts.length} tâche(s)` : ""}</span></span></span>
-				<span class="petit">›</span></summary>
-				<div class="ue-int">
-				${ue.drive ? `<div class="liens"><a href="${h(ue.drive)}" target="_blank" rel="noopener">📂 Cours sur le Drive</a></div>` : ""}
-				${(ue.matieres || []).map((m) => {
-					const lib = `${ue.code} / ${m.nom}`;
-					const n = tachesOuvertes().filter((t) => t.matiere === lib).length;
-					return `<div class="ligne"><div class="corps"><div class="t">${h(m.nom)}</div><div class="s">${n ? n + " tâche(s)" : ""}${n && m.drive ? " · " : ""}${m.drive ? `<a href="${h(m.drive)}" target="_blank" rel="noopener">Cours</a>` : ""}</div></div>
-						<button class="bouton petit-b" data-tache-pour="${h(lib)}">+ Tâche</button></div>`;
-				}).join("")}
-				${prochains.length ? `<h2 style="margin-top:14px">Prochains cours</h2>${prochains.map(ligneCours).join("")}` : ""}
-				${ts.length ? `<h2 style="margin-top:14px">Tâches</h2>${ts.map(ligneTache).join("")}` : ""}
-				<div class="liens" style="margin-top:12px"><button class="bouton petit-b" data-tache-pour="${h(ue.code)}">+ Tâche pour ${h(ue.code)}</button></div>
-				</div>
-			</details>`;
-		}
-		if (nonClasses.length) {
-			const opts = listeMatieres().map((l) => `<option value="${h(l)}">${h(l)}</option>`).join("");
-			html += `<section class="carte" style="margin-top:16px"><h2>Modules Lise à classer</h2><p class="petit">Rattache chaque module de l'emploi du temps à une UE ou une matière. Une seule fois suffit.</p>
-				${nonClasses.map((m) => `<div class="ligne"><div class="corps"><div class="t">${h(m)}</div></div><select data-classer="${h(m)}" style="max-width:55%"><option value="">Choisir…</option>${opts}</select></div>`).join("")}</section>`;
-		}
-		return `<div class="grille">${html || '<p class="vide">Aucune UE configurée.</p>'}</div>`;
-	},
+	outils: () => vueOutils(),
 
 	reglages() {
 		const cfg = S.data.config;
 		const base = location.origin + location.pathname.replace(/index\.html$/, "").replace(/\/?$/, "/");
 		const lien = cfg.icsName ? `${base}cal/${cfg.icsName}.ics` : "";
+		const nonClasses = [...new Set(cours().filter((e) => e.module && !matiereDe(e)).map((e) => e.module))].sort();
+		const opts = listeMatieres().map((l) => `<option value="${h(l)}">${h(l)}</option>`).join("");
 		return `<div class="grille deux">
 			<section class="carte"><h2>Calendrier Apple — ${h(cfg.groupe ? `toi (${cfg.groupe})` : "toi")}</h2>
 				${lien ? `<p>Cours Lise (avec tes choix iCal / Lise) et partiels, mis à jour toutes les 10 minutes. <strong>Tes tâches n'y sont jamais</strong> : tu peux partager ce lien.</p>
@@ -578,6 +589,9 @@ const VUES = {
 			</section>
 
 			${carteGroupes(cfg, base)}
+
+			${nonClasses.length ? `<section class="carte"><h2>Modules Lise à classer</h2><p class="petit">Rattache chaque module de l'emploi du temps à une UE ou une matière. Une seule fois suffit.</p>
+				${nonClasses.map((m) => `<div class="ligne"><div class="corps"><div class="t">${h(m)}</div></div><select data-classer="${h(m)}" style="max-width:55%"><option value="">Choisir…</option>${opts}</select></div>`).join("")}</section>` : ""}
 
 			<section class="carte"><h2>Synchronisation</h2>
 				<p class="petit">Identifiant Lise : ${h(cfg.liseId || "—")} · Demi-troupe : ${h(cfg.groupe || "—")}</p>
@@ -645,7 +659,7 @@ function formTache(t = {}, prefill = {}) {
 	const v = { ...prefill, ...t };
 	const cle = v.echeance ? (v.echeance.length > 10 ? jourCle(v.echeance) : v.echeance) : "";
 	const hm = v.echeance && v.echeance.length > 10 ? heure(v.echeance) : "";
-	const opts = ['<option value="">— Aucune —</option>', ...listeMatieres().map((l) => `<option ${l === v.matiere ? "selected" : ""}>${h(l)}</option>`)].join("");
+	const opts = ['<option value="">— Aucune —</option>', ...[...new Set([...listeMatieres(), v.matiere].filter(Boolean))].map((l) => `<option ${l === v.matiere ? "selected" : ""}>${h(l)}</option>`)].join("");
 	const prochain = v.module ? cours().find((e) => e.module === v.module && e.debut > new Date().toISOString() && e.uid !== v.coursUid) : null;
 	ouvrirFeuille(`<h3>${t.id ? "Modifier la tâche" : "Nouvelle tâche"}</h3>
 		<form id="f-tache">
@@ -693,15 +707,17 @@ function formTache(t = {}, prefill = {}) {
 
 function choixChapitres(p) {
 	const pid = p.liseUid ? "lise-" + p.liseUid : p.id;
-	const chs = Object.values(R.chap || {}).filter((c) => !c.partiel || (pid && c.partiel === pid)).sort((a, b) => (b.partiel === pid) - (a.partiel === pid));
-	const choisis = new Set(p.chapitres || chapitresAuto(p.matiere).map((c) => c.id));
+	const sem = semestreDuPartiel(p);
+	const dejaLa = new Set(p.chapitres || []);
+	const chs = Object.values(R.chap || {}).filter((c) => (semestreDe(c) === sem || dejaLa.has(c.id)) && (!c.partiel || (pid && c.partiel === pid))).sort((a, b) => (b.partiel === pid) - (a.partiel === pid));
+	const choisis = new Set(p.chapitres || chapitresAuto(p.matiere, sem).map((c) => c.id));
 	const parUe = {};
 	chs.forEach((c) => (parUe[c.ue] ||= []).push(c));
 	return Object.entries(parUe).map(([ue, l]) => `<div class="section-titre" style="margin-top:10px">${h(ue)}</div>${l.map((c) => `<label class="choix"><input type="checkbox" name="fp-ch" value="${h(c.id)}" ${choisis.has(c.id) ? "checked" : ""}><span>${c.partiel ? "⭐ " : ""}${h(c.titre)}</span></label>`).join("")}`).join("") || '<p class="petit">Aucun chapitre de révision pour l\'instant.</p>';
 }
 function formPartiel(p = {}) {
 	const lise = !!p.liseUid;
-	const opts = ['<option value="">— Aucune —</option>', ...listeMatieres().map((l) => `<option ${l === p.matiere ? "selected" : ""}>${h(l)}</option>`)].join("");
+	const opts = ['<option value="">— Aucune —</option>', ...[...new Set([...listeMatieres(), p.matiere].filter(Boolean))].map((l) => `<option ${l === p.matiere ? "selected" : ""}>${h(l)}</option>`)].join("");
 	const perso = Array.isArray(p.chapitres) && p.chapitres.length > 0;
 	ouvrirFeuille(`<h3>${p.id && !lise ? "Modifier le partiel" : lise ? "Personnaliser le partiel" : "Nouveau partiel"}</h3>
 		${lise ? `<p class="petit">Partiel venant de Lise : la date et l'heure se mettent à jour toutes seules.</p>` : ""}
@@ -721,7 +737,7 @@ function formPartiel(p = {}) {
 		</form>`);
 	const f = $("#f-partiel");
 	f.querySelectorAll('[name="fp-mode"]').forEach((r) => r.addEventListener("change", () => { $("#fp-chs").hidden = f.querySelector('[name="fp-mode"]:checked').value !== "choix"; }));
-	$("#fp-mat").addEventListener("change", () => { if (f.querySelector('[name="fp-mode"]:checked').value === "auto") $("#fp-chs").innerHTML = choixChapitres({ matiere: $("#fp-mat").value }); });
+	$("#fp-mat").addEventListener("change", () => { if (f.querySelector('[name="fp-mode"]:checked').value === "auto") $("#fp-chs").innerHTML = choixChapitres({ matiere: $("#fp-mat").value, liseUid: p.liseUid, debut: p.debut }); });
 	f.querySelector("[data-suppr-partiel]")?.addEventListener("click", () => {
 		if (!confirm("Supprimer ce partiel ?")) return;
 		fermerFeuille();
@@ -761,13 +777,13 @@ function detailCours(e) {
 }
 
 // ---------- Rendu et évènements ----------
-const TITRES = { notes: "Mes notes", accueil: "Accueil", agenda: "Agenda", taches: "Tâches", reviser: "Réviser", matieres: "Matières", reglages: "Réglages" };
+const TITRES = { notes: "Mes notes", accueil: "Accueil", agenda: "Agenda", taches: "Tâches", reviser: "Réviser", outils: "Outils", reglages: "Réglages" };
 function rendre() {
-	const v = (location.hash.slice(1) || "accueil");
+	const v = (location.hash.slice(1) || "accueil").replace(/^matieres$/, "outils");
 	S.vue = VUES[v] ? v : "accueil";
 	$("#titre").textContent = TITRES[S.vue];
 	document.querySelectorAll("#onglets a").forEach((a) => a.classList.toggle("actif", a.dataset.v === S.vue));
-	$("#btn-ajout").hidden = !S.token || S.vue === "reviser" || S.vue === "notes";
+	$("#btn-ajout").hidden = !S.token || S.vue === "reviser" || S.vue === "outils" || S.vue === "notes";
 	$("#onglets").hidden = !S.token;
 	$("#vue").innerHTML = S.token ? VUES[S.vue]() : ecranConnexion();
 	formules($("#vue"));
@@ -786,7 +802,7 @@ async function enregistrerToken(val) {
 }
 
 document.addEventListener("click", (e) => {
-	const el = e.target.closest("[data-fermer],[data-cours],[data-tache],[data-partiel],[data-semaine],[data-seg],[data-nouveau-partiel],[data-tache-pour],[data-tache-cours],[data-copier],[data-recharger],[data-forcer],[data-token],[data-token0],[data-deconnexion],[data-suivre],[data-reattribuer],[data-garder],[data-partiel-cours],[data-partiel-voir],[data-ag-vue],[data-g1-enregistrer],[data-g1-retirer]");
+	const el = e.target.closest("[data-fermer],[data-cours],[data-tache],[data-partiel],[data-semaine],[data-seg],[data-notes-sem],[data-nouveau-partiel],[data-tache-pour],[data-tache-cours],[data-copier],[data-recharger],[data-forcer],[data-token],[data-token0],[data-deconnexion],[data-suivre],[data-reattribuer],[data-garder],[data-partiel-cours],[data-partiel-voir],[data-ag-vue],[data-g1-enregistrer],[data-g1-retirer]");
 	if (!el) return;
 	const d = el.dataset;
 	if ("fermer" in d) return fermerFeuille();
@@ -795,6 +811,7 @@ document.addEventListener("click", (e) => {
 	if (d.partiel) { const p = S.data.partiels.find((x) => x.id === d.partiel); if (p) formPartiel(p); return; }
 	if (d.partielVoir) { R.partiel = d.partielVoir; R.session = null; R.ouvert = null; fermerFeuille(); if (location.hash !== "#reviser") location.hash = "#reviser"; else rendre(); window.scrollTo(0, 0); return; }
 	if (d.semaine !== undefined) { S.semaine = d.semaine === "0" ? 0 : S.semaine + Number(d.semaine); return rendre(); }
+	if (d.notesSem) { S.notesSem = d.notesSem; return rendre(); }
 	if (d.seg) { S.segTaches = d.seg; return rendre(); }
 	if (d.agVue) { store.set("ae.agVue", d.agVue); return rendre(); }
 	if ("nouveauPartiel" in d) return formPartiel();
@@ -868,7 +885,8 @@ document.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-faite
 
 $("#btn-ajout").addEventListener("click", () => (S.vue === "taches" && S.segTaches === "partiels" ? formPartiel() : formTache()));
 window.addEventListener("hashchange", () => { window.scrollTo(0, 0); rendre(); });
-document.querySelector('#onglets a[data-v="reviser"]').addEventListener("click", () => { if (S.vue === "reviser" && !R.session) { R.ouvert = null; R.partiel = null; rendre(); } });
+document.querySelector('#onglets a[data-v="reviser"]').addEventListener("click", () => { if (S.vue === "reviser" && !R.session) { R.ouvert = null; R.partiel = null; R.dossier = null; rendre(); } });
+document.querySelector('#onglets a[data-v="outils"]').addEventListener("click", () => { if (S.vue === "outils" && PY.ouvert) { PY.ouvert = false; rendre(); } });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") charger(); });
 window.addEventListener("online", () => charger());
 setInterval(() => { if (document.visibilityState === "visible") charger(); }, 5 * 60e3);
