@@ -3,12 +3,15 @@
 // Sert aux éléments « formule » et, en mode écriture, aux équations des fiches.
 
 const FORMULES = {}; // clé → { row, path, i, mode, tex, clavier, maj }
+// Chaque clavier a un nombre de colonnes fixe : les lignes restent alignées sur toutes les largeurs
 const CLAVIERS = {
-	base: ["7", "8", "9", "+", "-", "4", "5", "6", "\\cdot", "=", "1", "2", "3", "(", ")", "0", ",", "x", "y", "t"],
-	lettres: "abcdefghijklmnopqrstuvwxyz".split(""),
+	base: ["7", "8", "9", "(", ")", "4", "5", "6", "\\cdot", "=", "1", "2", "3", "+", "-", "0", ",", "x", "y", "t"],
+	lettres: "azertyuiopqsdfghjklmwxcvbn".split(""),
 	grec: ["\\alpha", "\\beta", "\\gamma", "\\delta", "\\varepsilon", "\\zeta", "\\eta", "\\theta", "\\lambda", "\\mu", "\\nu", "\\xi", "\\pi", "\\rho", "\\sigma", "\\tau", "\\varphi", "\\psi", "\\omega", "\\Delta", "\\Omega"],
-	fonctions: ["\\sin", "\\cos", "\\tan", "\\ln", "\\exp", "e", "|", "\\partial", "\\nabla", "\\int", "\\sum", "d"],
+	fonctions: ["\\sin", "\\cos", "\\tan", "\\ln", "\\exp", "e", "|", "d", "\\partial", "\\nabla", "\\int", "\\sum"],
 };
+const COLONNES = { base: 5, lettres: 10, grec: 7, fonctions: 4 };
+const TOUCHES_TEX = [["\\", "\\"], ["{", "{"], ["}", "}"], ["^", "^"], ["_", "_"], ["\\frac{}{}", "frac"], ["\\sqrt{}", "sqrt"], ["\\dot{}", "dot"], ["\\partial ", "partial"], ["\\omega ", "omega"]];
 const NOMS_CLAVIERS = [["base", "123"], ["lettres", "abc"], ["grec", "αβγ"], ["fonctions", "f ∂"]];
 const STRUCTURES = [["frac", '<span class="m-frac"><span>▢</span><span>▢</span></span>', "Fraction"], ["sqrt", "√▢", "Racine carrée"], ["carre", "▢²", "Carré"], ["pow", "▢ⁿ", "Puissance"], ["sub", "▢ₙ", "Indice"], ["dot", "▢̇", "Dérivée première"], ["ddot", "▢̈", "Dérivée seconde"]];
 
@@ -28,6 +31,9 @@ function zoneFormule(ch, it) {
 	return `<div class="f-zone" id="f-${h(k)}" data-f="${h(k)}">${dessinZone(k, it, cible)}</div>`;
 }
 
+// Touches propres à la question : les grandeurs de la réponse attendue
+const grandeursDe = (cible) => grandeurs(lireLatex(cible.reponse));
+
 function dessinZone(k, it, cible) {
 	const e = etatFormule(k, it);
 	const avant = cible.avant ? `<span class="f-avant">${dessiner(lireLatex(cible.avant), null)}</span>` : "";
@@ -39,14 +45,18 @@ function dessinZone(k, it, cible) {
 		if (e.tex.trim()) { try { apercu = dessiner(lireLatex(e.tex), null); } catch (err) { apercu = `<span class="petit">${h(err.message)}</span>`; } }
 		saisie = `<div class="f-ecran">${avant}<span class="f-apercu">${apercu}</span></div>
 			<textarea class="r-texte f-tex" rows="2" data-f-tex="${h(k)}" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="\\frac{F}{S}">${h(e.tex)}</textarea>
-			<div class="f-rangee">${["\\", "{", "}", "^", "_", "\\frac{}{}", "\\sqrt{}", "\\partial ", "\\omega "].map((v) => bouton("tex", v, h(v.trim()))).join("")}</div>`;
+			<div class="f-clavier"><div class="f-grille" style="--col:5">${TOUCHES_TEX.map(([v, l]) => bouton("tex", v, h(l))).join("")}</div></div>`;
 	} else {
-		const touches = CLAVIERS[e.clavier].map((v) => { const w = e.clavier === "lettres" && e.maj ? v.toUpperCase() : v; return bouton("sym", w, h(afficheSym(w))); }).join("");
+		const touches = CLAVIERS[e.clavier].map((v) => { const w = e.clavier === "lettres" && e.maj ? v.toUpperCase() : v; return bouton("sym", w, h(afficheSym(w))); }).join("")
+			+ (e.clavier === "lettres" ? `<button type="button" class="f-t f-maj ${e.maj ? "actif" : ""}" data-fa="maj" aria-label="Majuscules">⇧</button>` : "");
 		saisie = `<div class="f-ecran f-edit" tabindex="0" data-f-ecran="${h(k)}" aria-label="Ta formule">${avant}${dessiner(e.row, e)}</div>
-			<div class="f-rangee">${STRUCTURES.map(([v, html, t]) => bouton("struct", v, html, t)).join("")}</div>
-			<div class="f-rangee">${bouton("bouger", "-1", "←", "Reculer")}${bouton("bouger", "1", "→", "Avancer")}${bouton("effacer", "", "⌫", "Effacer")}${bouton("vider", "", "Vider")}</div>
-			<div class="f-onglets">${NOMS_CLAVIERS.map(([c, l]) => `<button type="button" data-fa="clavier" data-v="${c}" class="${e.clavier === c ? "actif" : ""}">${l}</button>`).join("")}${e.clavier === "lettres" ? `<button type="button" data-fa="maj" class="${e.maj ? "actif" : ""}">⇧</button>` : ""}</div>
-			<div class="f-grille">${touches}</div>`;
+			<div class="f-clavier">
+				<div class="f-propres"><span class="petit">Pour cette formule</span>${grandeursDe(cible).map((bloc, n) => bouton("bloc", n, dessiner(bloc, null), ecrireLatex(bloc))).join("")}</div>
+				<div class="f-grille f-outils" style="--col:4">${bouton("bouger", "-1", "←", "Reculer")}${bouton("bouger", "1", "→", "Avancer")}${bouton("effacer", "", "⌫", "Effacer")}${bouton("vider", "", "Vider")}</div>
+				<div class="f-grille f-struct" style="--col:7">${STRUCTURES.map(([v, html, t]) => bouton("struct", v, html, t)).join("")}</div>
+				<div class="f-onglets">${NOMS_CLAVIERS.map(([c, l]) => `<button type="button" data-fa="clavier" data-v="${c}" class="${e.clavier === c ? "actif" : ""}">${l}</button>`).join("")}</div>
+				<div class="f-grille f-touches" style="--col:${COLONNES[e.clavier]}">${touches}</div>
+			</div>`;
 	}
 	return `${modes}${saisie}
 		<div class="r-actions"><button type="button" class="bouton plein" data-fa="valider">✓ Vérifier</button><button type="button" class="bouton petit-b" data-fa="reponse">Voir la réponse</button></div>
@@ -90,6 +100,7 @@ function actionFormule(k, a, v) {
 	const e = etatFormule(k, x.it);
 	let focus = ".f-edit";
 	if (a === "sym") inserer(e, { t: "s", v });
+	else if (a === "bloc") insererBloc(e, grandeursDe(cibleDe(x.it))[Number(v)]);
 	else if (a === "struct") {
 		if (v === "carre") { inserer(e, { t: "pow", c: [[{ t: "s", v: "2" }]] }); bouger(e, 1); }
 		else inserer(e, { t: v, c: v === "frac" ? [[], []] : [[]] });

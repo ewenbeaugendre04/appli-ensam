@@ -442,14 +442,21 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 .f-modes { margin-bottom: 8px; }
 .f-ecran { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 76px; padding: 12px; border: 2px solid var(--ligne); border-radius: 14px; background: var(--fond-2); font-size: 22px; overflow-x: auto; cursor: text; }
 .f-ecran:focus { outline: none; border-color: var(--accent); }
-.f-rangee { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.f-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; margin-top: 8px; }
-.f-onglets { display: flex; gap: 6px; margin-top: 12px; }
-.f-onglets button, .f-t { border: 1px solid var(--ligne); background: var(--carte); color: var(--texte); border-radius: 10px; cursor: pointer; }
+.f-clavier { max-width: 520px; margin: 8px auto 0; }
+.f-grille { display: grid; grid-template-columns: repeat(var(--col), minmax(0, 1fr)); gap: 5px; margin-top: 6px; }
+.f-touches { min-height: 191px; align-content: start; }
+.f-onglets { display: flex; gap: 5px; margin-top: 10px; }
+.f-onglets button, .f-t { border: 1px solid var(--ligne); background: var(--carte); color: var(--texte); border-radius: 9px; cursor: pointer; }
 .f-onglets button { flex: 1; padding: 7px; font-size: 14px; }
-.f-onglets button.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
-.f-t { min-height: 44px; min-width: 48px; padding: 4px 10px; font-size: 18px; touch-action: manipulation; }
-.f-rangee .f-t { flex: 1; }
+.f-onglets button.actif, .f-t.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.f-t { display: flex; align-items: center; justify-content: center; height: 44px; min-width: 0; padding: 0; font-size: 18px; white-space: nowrap; overflow: hidden; touch-action: manipulation; }
+.f-outils .f-t, .f-struct .f-t { background: var(--fond-2); }
+.f-struct .f-t { font-size: 16px; }
+.f-struct .m-frac { font-size: 12px; }
+.f-struct .m-frac > span { padding: 0 2px; line-height: 1.1; }
+.f-propres { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.f-propres > span { width: 100%; }
+.f-propres .f-t { min-width: 56px; padding: 0 10px; border-color: var(--accent); font-size: 20px; }
 .f-tex { font-family: ui-monospace, monospace; margin-top: 8px; min-height: 60px; }
 .f-solution { margin-top: 6px; overflow-x: auto; }
 .m-ligne { display: inline-flex; align-items: center; min-height: 1.2em; min-width: .2em; }
@@ -472,7 +479,6 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 @keyframes m-cur { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .m-cur { animation: none; } }
 .m-fn { margin-right: .2em; }
-.f-rangee .f-t { flex: 1 0 auto; white-space: nowrap; font-size: 16px; }
 
 /* Fiches : détail à déplier */
 .r-detail { margin-top: 10px; border-top: 1px solid var(--ligne); padding-top: 8px; }

@@ -11,3 +11,5 @@ const ed = { row: [], path: [], i: 0 };
 M.inserer(ed, { t: "frac", c: [[], []] }); M.inserer(ed, { t: "s", v: "F" }); M.bouger(ed, 1); M.inserer(ed, { t: "s", v: "S" });
 assert.strictEqual(M.ecrireLatex(ed.row), "\\frac{F}{S}");
 console.log("maths : ok");
+assert.deepStrictEqual(M.grandeurs(M.lireLatex("\\frac{u'v-uv'}{v^2}")).map(M.ecrireLatex), ["u", "u'", "v", "v'"]);
+assert.deepStrictEqual(M.grandeurs(M.lireLatex("x_0+v_0 t")).map(M.ecrireLatex), ["t", "v_{0}", "x_{0}"]);

@@ -249,6 +249,29 @@ function cibleEquation(formule) {
 	} catch { return null; }
 }
 
+// Les grandeurs d'une formule (u, u′, v_0, ẋ, ω…), à proposer en touches toutes prêtes.
+// Triées par nom, pour que l'ordre ne souffle pas la réponse.
+function grandeurs(row, vues = new Map()) {
+	for (let i = 0; i < row.length; i++) {
+		const n = row[i];
+		const lettre = n.t === "s" && (/^[A-Za-z]$/.test(n.v) || n.v.slice(1) in GRECQUES || n.v === "\\partial");
+		if (lettre) {
+			const bloc = [n];
+			if (n.v === "\\Delta" && row[i + 1]?.t === "s" && /^[A-Za-z]$/.test(row[i + 1].v)) bloc.push(row[++i]);
+			while (row[i + 1] && (row[i + 1].t === "sub" || (row[i + 1].t === "s" && row[i + 1].v === "'"))) bloc.push(row[++i]);
+			vues.set(ecrireLatex(bloc), bloc);
+		} else if (n.t === "dot" || n.t === "ddot") vues.set(ecrireLatex([n]), [n]);
+		else if (n.c) n.c.forEach((c) => grandeurs(c, vues));
+	}
+	return [...vues.keys()].sort((a, b) => a.replace(/\\/g, "").localeCompare(b.replace(/\\/g, ""), "fr")).map((k) => vues.get(k));
+}
+// Insère un bloc tout fait et place le curseur après lui
+function insererBloc(ed, bloc) {
+	const copie = JSON.parse(JSON.stringify(bloc));
+	ligneDe(ed).splice(ed.i, 0, ...copie);
+	ed.i += copie.length;
+}
+
 // ---------- Affichage (sans dépendre de KaTeX) ----------
 const echappe = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const afficheSym = (v) => (v.startsWith("\\") ? GRECQUES[v.slice(1)] || SIGNES[v.slice(1)] || v.slice(1) : v === "-" ? "−" : v);
@@ -313,4 +336,4 @@ function effacer(ed) {
 	}
 }
 
-if (typeof module !== "undefined") module.exports = { lireLatex, ecrireLatex, memeFormule, cibleEquation, complet, cotes, inserer, bouger, effacer, dessiner };
+if (typeof module !== "undefined") module.exports = { lireLatex, ecrireLatex, memeFormule, cibleEquation, complet, cotes, inserer, bouger, effacer, dessiner, grandeurs, insererBloc };
