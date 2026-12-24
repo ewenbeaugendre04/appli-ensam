@@ -473,3 +473,14 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 @media (prefers-reduced-motion: reduce) { .m-cur { animation: none; } }
 .m-fn { margin-right: .2em; }
 .f-rangee .f-t { flex: 1 0 auto; white-space: nowrap; font-size: 16px; }
+
+/* Fiches : détail à déplier */
+.r-detail { margin-top: 10px; border-top: 1px solid var(--ligne); padding-top: 8px; }
+.r-detail > summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 8px 0; }
+.r-cours .r-md p { line-height: 1.6; }
+.r-cours .r-schema svg { max-height: 280px; width: 100%; }
+.r-eq { margin-top: 10px; background: var(--fond-2); border-radius: 14px; padding: 10px 14px; min-width: 0; }
+.r-eq-nom { font-weight: 600; }
+.r-eq .r-formule { overflow-x: auto; }
+.r-eq table.r-vars { table-layout: auto; width: 100%; }
+.r-eq .r-vars td:first-child { width: auto; white-space: nowrap; text-align: left; }

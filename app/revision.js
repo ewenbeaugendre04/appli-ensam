@@ -400,7 +400,7 @@ function carteItem(ch, it, mode = "liste") {
 	const indices = (it.indices || []).length ? `<button class="bouton petit-b" data-r-indice="${h(k)}">💡 Indice</button><div class="r-indices" id="ind-${h(k)}"></div>` : "";
 	switch (it.type) {
 		case "fiche":
-			return `<div class="r-carte">${tete}<h3>${h(it.titre)}</h3><div class="r-md">${md(it.contenu)}</div>
+			return `<div class="r-carte">${tete}<h3>${h(it.titre)}</h3><div class="r-md">${md(it.contenu)}</div>${detailFiche(it)}
 ${src(it, ch)}</div>`;
 		case "formule":
 			return `<div class="r-carte">${tete}<div class="r-md">${md(it.question)}</div>${figure(it)}${zoneFormule(ch, it)}${indices ? `<div class="r-actions">${indices}</div>` : ""}${blocAide(ch, it, k)}</div>`;
@@ -502,8 +502,25 @@ function encadreAnglais(ch, it, k, cache) {
 	return `<div class="r-en" id="en-${h(k)}" ${cache ? "hidden" : ""}><span class="r-en-t">🇬🇧 In English</span>${mots.map(([fr, en]) => `<span class="r-en-m"><span class="petit">${h(fr)}</span> <b>${h(en)}</b></span>`).join("")}</div>`;
 }
 
+// Une équation : visible, puis à déplier (phénomène, lettres, unités, variations, exemple)
+function equationBloc(e) {
+	const partie = (titre, texte) => (texte ? `<div class="r-aide-t">${titre}</div><div class="r-md">${md(texte)}</div>` : "");
+	return `<div class="r-eq"><div class="r-eq-nom">${inline(h(e.nom))}</div><div class="r-formule">$$${h(e.formule)}$$</div>
+		<details class="r-detail"><summary>Comprendre cette équation</summary>
+			${partie("🧠 Le phénomène", e.phenomene)}
+			<div class="r-aide-t">🔤 Chaque lettre</div><table class="r-vars">${(e.lettres || []).map(([s, sens, u]) => `<tr><td>${inline(h(s))}</td><td>${inline(h(sens))}</td><td class="petit">${inline(h(u || ""))}</td></tr>`).join("")}</table>
+			${partie("📈 Si on fait varier…", e.variation)}
+			${partie("🔧 Exemple chiffré", e.exemple)}
+		</details></div>`;
+}
+// Sous la fiche courte : le cours détaillé (avec schéma) et les équations à connaître
+function detailFiche(it) {
+	const cours = it.detail ? `<details class="r-detail r-cours"><summary>📖 Le cours détaillé</summary>${figure(it)}<div class="r-md">${md(it.detail)}</div></details>` : "";
+	return cours + (it.equations?.length ? `<div class="r-aide-t">📐 Les équations à connaître</div>${it.equations.map(equationBloc).join("")}` : "");
+}
 function blocAide(ch, it, k, cache = true) {
 	const a = it.aide;
+	if (it.eq) return `<details class="r-aide" id="a-${h(k)}" ${cache ? "hidden" : ""}><summary>💡 Comprendre</summary>${a?.simple ? `<div class="r-md">${md(a.simple)}</div>` : ""}${equationBloc(it.eq)}</details>${encadreAnglais(ch, it, k, cache)}`;
 	if (!a) return `<details class="r-aide" id="a-${h(k)}" ${cache ? "hidden" : ""}><summary>💡 Comprendre</summary>${glossaire(ch, it)}<p class="petit">L'explication détaillée de cet élément arrive bientôt (ajoutée chaque nuit, chapitres des prochains partiels en premier).</p><a class="bouton petit-b r-claude" href="${h(lienExplication(ch, it))}" target="_blank" rel="noopener">✦ Me l'expliquer avec Claude</a></details>${encadreAnglais(ch, it, k, cache)}`;
 	const motsSeuls = (a.termes || []).filter(([t]) => !/^\$/.test(String(t)));
 	const termes = motsSeuls.length ? `<div class="r-aide-t">📖 Les mots à connaître</div><table class="r-vars">${motsSeuls.map(([t, sens]) => `<tr><td>${inline(h(t))}</td><td>${inline(h(sens))}</td></tr>`).join("")}</table>` : "";

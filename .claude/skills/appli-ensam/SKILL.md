@@ -35,6 +35,7 @@ Le déclarer dans `app/index.html` (ordre : avant ceux qui l'utilisent) et dans 
 ## Contenu
 - Jamais la formule dans l'énoncé avant que l'étudiant ait cherché.
 - Exercices courts : 1 à 3 calculs. Recalculer chaque réponse avec un script.
+- Fiche : `contenu` court, puis `detail` (cours expliqué, markdown), `schema` SVG en `currentColor` et `equations` : `{nom, formule, phenomene, lettres:[[lettre, sens, unité]], variation, exemple}`. Les exercices portent `eq` (même objet) ou `aide.simple`.
 - Type `formule` (`question`, `reponse` en LaTeX, `avant` facultatif, `mode: "latex"` facultatif) : vérifier que chaque réponse est lue par `maths.js`.
 - Une matière par chapitre. Signaler ce qui ne vient pas d'un cours.
 
