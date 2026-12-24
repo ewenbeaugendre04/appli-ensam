@@ -6,11 +6,11 @@ const FORMULES = {}; // clé → { row, path, i, mode, tex, clavier, maj }
 // Chaque clavier a un nombre de colonnes fixe : les lignes restent alignées sur toutes les largeurs
 const CLAVIERS = {
 	base: ["7", "8", "9", "(", ")", "4", "5", "6", "\\cdot", "=", "1", "2", "3", "+", "-", "0", ",", "x", "y", "t"],
-	lettres: "azertyuiopqsdfghjklmwxcvbn".split(""),
+	lettres: "abcdefghijklmnopqrstuvwxyz".split(""),
 	grec: ["\\alpha", "\\beta", "\\gamma", "\\delta", "\\varepsilon", "\\zeta", "\\eta", "\\theta", "\\lambda", "\\mu", "\\nu", "\\xi", "\\pi", "\\rho", "\\sigma", "\\tau", "\\varphi", "\\psi", "\\omega", "\\Delta", "\\Omega"],
 	fonctions: ["\\sin", "\\cos", "\\tan", "\\ln", "\\exp", "e", "|", "d", "\\partial", "\\nabla", "\\int", "\\sum"],
 };
-const COLONNES = { base: 5, lettres: 10, grec: 7, fonctions: 4 };
+const COLONNES = { base: 5, lettres: 7, grec: 7, fonctions: 4 };
 const TOUCHES_TEX = [["\\", "\\"], ["{", "{"], ["}", "}"], ["^", "^"], ["_", "_"], ["\\frac{}{}", "frac"], ["\\sqrt{}", "sqrt"], ["\\dot{}", "dot"], ["\\partial ", "partial"], ["\\omega ", "omega"]];
 const NOMS_CLAVIERS = [["base", "123"], ["lettres", "abc"], ["grec", "αβγ"], ["fonctions", "f ∂"]];
 const STRUCTURES = [["frac", '<span class="m-frac"><span>▢</span><span>▢</span></span>', "Fraction"], ["sqrt", "√▢", "Racine carrée"], ["carre", "▢²", "Carré"], ["pow", "▢ⁿ", "Puissance"], ["sub", "▢ₙ", "Indice"], ["dot", "▢̇", "Dérivée première"], ["ddot", "▢̈", "Dérivée seconde"]];
@@ -34,6 +34,15 @@ function zoneFormule(ch, it) {
 // Touches propres à la question : les grandeurs de la réponse attendue
 const grandeursDe = (cible) => grandeurs(lireLatex(cible.reponse));
 
+// En LaTeX : les commandes de la réponse qui ne sont pas déjà sur les boutons fixes
+function propresTex(cible) {
+	const fixes = TOUCHES_TEX.map(([v]) => v.replace(/[{} ]/g, ""));
+	const cmds = [...new Set(cible.reponse.match(/\\[A-Za-z]+/g) || [])].filter((c) => !fixes.includes(c)).sort();
+	if (!cmds.length) return "";
+	const boutons = cmds.map((c) => `<button type="button" class="f-t" data-fa="tex" data-v="${h(/^\\(ddot|vec|mathrm)$/.test(c) ? c + "{}" : c + " ")}">${h(c)}</button>`).join("");
+	return `<div class="f-propres"><span class="petit">Pour cette formule</span>${boutons}</div>`;
+}
+
 function dessinZone(k, it, cible) {
 	const e = etatFormule(k, it);
 	const avant = cible.avant ? `<span class="f-avant">${dessiner(lireLatex(cible.avant), null)}</span>` : "";
@@ -45,7 +54,7 @@ function dessinZone(k, it, cible) {
 		if (e.tex.trim()) { try { apercu = dessiner(lireLatex(e.tex), null); } catch (err) { apercu = `<span class="petit">${h(err.message)}</span>`; } }
 		saisie = `<div class="f-ecran">${avant}<span class="f-apercu">${apercu}</span></div>
 			<textarea class="r-texte f-tex" rows="2" data-f-tex="${h(k)}" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="\\frac{F}{S}">${h(e.tex)}</textarea>
-			<div class="f-clavier"><div class="f-grille" style="--col:5">${TOUCHES_TEX.map(([v, l]) => bouton("tex", v, h(l))).join("")}</div></div>`;
+			<div class="f-clavier">${propresTex(cible)}<div class="f-grille" style="--col:5">${TOUCHES_TEX.map(([v, l]) => bouton("tex", v, h(l))).join("")}</div></div>`;
 	} else {
 		const touches = CLAVIERS[e.clavier].map((v) => { const w = e.clavier === "lettres" && e.maj ? v.toUpperCase() : v; return bouton("sym", w, h(afficheSym(w))); }).join("")
 			+ (e.clavier === "lettres" ? `<button type="button" class="f-t f-maj ${e.maj ? "actif" : ""}" data-fa="maj" aria-label="Majuscules">⇧</button>` : "");

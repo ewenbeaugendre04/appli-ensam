@@ -249,11 +249,13 @@ function cibleEquation(formule) {
 	} catch { return null; }
 }
 
-// Les grandeurs d'une formule (u, u′, v_0, ẋ, ω…), à proposer en touches toutes prêtes.
-// Triées par nom, pour que l'ordre ne souffle pas la réponse.
+// Les éléments propres à une formule (u, u′, v_0, ẋ, ω, cos, tr, ∫…), à proposer en touches toutes prêtes.
+// Triés par nom, pour que l'ordre ne souffle pas la réponse.
 function grandeurs(row, vues = new Map()) {
 	for (let i = 0; i < row.length; i++) {
 		const n = row[i];
+		// fonctions, opérateurs rares et noms écrits en toutes lettres
+		if (n.t === "s" && (FONCTIONS.includes(n.v.slice(1)) || ["\\nabla", "\\int", "\\sum"].includes(n.v) || /^[A-Za-z]{2,}$/.test(n.v))) { vues.set(ecrireLatex([n]), [n]); continue; }
 		const lettre = n.t === "s" && (/^[A-Za-z]$/.test(n.v) || n.v.slice(1) in GRECQUES || n.v === "\\partial");
 		if (lettre) {
 			const bloc = [n];

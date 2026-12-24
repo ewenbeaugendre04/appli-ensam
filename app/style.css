@@ -444,7 +444,7 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 .f-ecran:focus { outline: none; border-color: var(--accent); }
 .f-clavier { max-width: 520px; margin: 8px auto 0; }
 .f-grille { display: grid; grid-template-columns: repeat(var(--col), minmax(0, 1fr)); gap: 5px; margin-top: 6px; }
-.f-touches { min-height: 191px; align-content: start; }
+.f-touches { min-height: 207px; align-content: start; }
 .f-onglets { display: flex; gap: 5px; margin-top: 10px; }
 .f-onglets button, .f-t { border: 1px solid var(--ligne); background: var(--carte); color: var(--texte); border-radius: 9px; cursor: pointer; }
 .f-onglets button { flex: 1; padding: 7px; font-size: 14px; }
@@ -456,6 +456,7 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 .f-struct .m-frac > span { padding: 0 2px; line-height: 1.1; }
 .f-propres { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .f-propres > span { width: 100%; }
+.f-touches .f-t { height: 48px; font-size: 21px; }
 .f-propres .f-t { min-width: 56px; padding: 0 10px; border-color: var(--accent); font-size: 20px; }
 .f-tex { font-family: ui-monospace, monospace; margin-top: 8px; min-height: 60px; }
 .f-solution { margin-top: 6px; overflow-x: auto; }
