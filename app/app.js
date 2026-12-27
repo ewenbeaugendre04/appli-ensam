@@ -135,6 +135,7 @@ async function charger() {
 	bandeau(null);
 	// Ne pas effacer une réponse en cours de saisie pendant une révision
 	if ((S.vue === "reviser" || S.vue === "entreprise") && (R.session || R.ouvert)) return;
+	if (S.vue === "flash" && document.querySelector(".fc")) return;
 	if (S.vue === "entreprise" && (PY.ouvert || document.activeElement?.id === "ent-drive")) return;
 	rendre();
 }
@@ -570,6 +571,7 @@ const VUES = {
 	},
 
 	entreprise: () => vueReviser("entreprise"),
+	flash: () => vueFlash(),
 
 	reglages() {
 		const cfg = S.data.config;
@@ -776,14 +778,15 @@ function detailCours(e) {
 }
 
 // ---------- Rendu et évènements ----------
-const TITRES = { notes: "Mes notes", accueil: "Accueil", agenda: "Agenda", taches: "Tâches", reviser: "Réviser", entreprise: "Entreprise", reglages: "Réglages" };
+const TITRES = { notes: "Mes notes", accueil: "Accueil", agenda: "Agenda", taches: "Tâches", reviser: "Réviser", entreprise: "Entreprise", flash: "Flash", reglages: "Réglages" };
 function rendre() {
 	const v = (location.hash.slice(1) || "accueil").replace(/^(matieres|outils)$/, "entreprise");
 	S.vue = VUES[v] ? v : "accueil";
 	$("#titre").textContent = TITRES[S.vue];
 	document.querySelectorAll("#onglets a").forEach((a) => a.classList.toggle("actif", a.dataset.v === S.vue));
-	$("#btn-ajout").hidden = !S.token || S.vue === "reviser" || S.vue === "entreprise" || S.vue === "notes";
+	$("#btn-ajout").hidden = !S.token || S.vue === "reviser" || S.vue === "entreprise" || S.vue === "flash" || S.vue === "notes";
 	$("#onglets").hidden = !S.token;
+	if (S.vue !== "flash") couper();
 	$("#vue").innerHTML = S.token ? VUES[S.vue]() : ecranConnexion();
 	formules($("#vue"));
 }

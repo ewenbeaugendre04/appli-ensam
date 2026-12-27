@@ -11,3 +11,6 @@
 | 24/12/2026 | Le clavier mathématique est complètement désordonné. | Claviers en grille à colonnes fixes (lignes complètes, pas de retour à la ligne automatique), disposition familière : calculatrice, AZERTY. |
 | 24/12/2026 | Saisie trop pénible : quand la question nomme des grandeurs (u, u′, v′…), les proposer directement au clavier. | Rangée de touches propres à chaque formule ; réduire la frappe au minimum. |
 | 24/12/2026 | Agrandir les lettres ; mettre en avant tout élément particulier à un exercice (fonctions, symboles rares). | abc en 7 colonnes ; la rangée « Pour cette formule » contient grandeurs, fonctions et symboles rares, au clavier comme en LaTeX. |
+| 27/12/2026 | Vouloir prendre de l'avance sur le semestre suivant : mécanique des fluides, électricité, anglais, en partant de zéro. | Anticipation : expliquer comme à quelqu'un qui découvre, phénomène et exemples avant les formules. |
+| 27/12/2026 | Vouloir un fil de cartes courtes à faire défiler, sans répondre, avec une voix fluide et un accent correct. | Onglet Flash : cartes courtes, infinies, compris / pas compris, voix neuronale enregistrée. |
+| 27/12/2026 | Grosses lacunes en anglais, objectif TOEIC. | Anglais depuis les bases (conjugaison, grammaire, vocabulaire, méthode TOEIC), exemples en anglais avec traduction. |

@@ -8,7 +8,7 @@ description: À lire avant toute modification de l'appli ENSAM (code, onglets, f
 Appli d'emploi du temps et de révision d'un étudiant aux Arts et Métiers, utilisée surtout sur iPad et iPhone.
 
 ## À faire à chaque demande
-1. Lire `retours.md` (à côté de ce fichier) avant de commencer.
+1. Lire `retours.md` (à côté de ce fichier) avant de commencer, et les signalements « ? » non traités dans `revision/signalements.json` du dépôt de données : les corriger, puis noter dans `retours.md` la leçon à en tirer.
 2. Faire exactement ce qui est demandé. « La même chose que X » veut dire mêmes écrans, mêmes boutons, même logique que X, pas une version simplifiée.
 3. Vérifier dans un navigateur, en largeur iPad et iPhone, avec une copie des vraies données.
 4. **Après chaque retour, l'ajouter à `retours.md`** (date, retour, règle à retenir). Si la règle change la façon de travailler, mettre aussi ce fichier à jour.
@@ -20,12 +20,15 @@ Ce dépôt est **public** : n'y écrire aucune donnée personnelle (nom, e-mail,
 - Du **contenu à lire dans l'appli** (fiches, cartes, exercices), jamais une liste de liens à la place.
 - Partir des bases, avec un exemple concret, et viser la compréhension des phénomènes.
 - Interface : sobre, lisible en thème clair et sombre, gros boutons tactiles.
-- Pas de voix de synthèse (retirée, pas assez naturelle).
+- Voix : jamais la synthèse de l'appareil (pas assez naturelle). Seulement des fichiers enregistrés avec un modèle neuronal (`tools/voix.py`), anglais lu par une voix anglaise. Si le rendu déplaît, retirer plutôt que garder une voix médiocre.
 
 ## Architecture
 - PWA en JavaScript sans compilation : `app/`, publiée sur GitHub Pages par `.github/workflows/sync.yml` à chaque push sur `main` (et toutes les 10 min).
 - `app/app.js` : écrans, synchro, semestres. `app/revision.js` : moteur de révision, partagé par **Réviser** et **Entreprise** (`vueReviser(espace)`). `app/entreprise.js` : accueil de l'onglet Entreprise. `app/maths.js` : lecture et correction des formules. `app/formule.js` : clavier mathématique et LaTeX.
 - Données : dépôt privé `appli-ensam-data`, lu et écrit par l'appli via l'API GitHub. Règles de rédaction des fiches : `revision/GENERATION.md` (à relire avant d'écrire du contenu).
+- **Anticipation** (`"anticipation": true`) : bloc en haut de Réviser, mêmes écrans, hors des révisions du jour.
+- **Flash** (`app/flash.js`) : cartes à faire défiler, faites à partir des chapitres entreprise, anticipation et semestre en cours ; « compris » retire la carte, « pas compris » la ramène ; état dans `revision/flash.json`, sans effet sur la maîtrise.
+- **Voix** : après tout ajout ou modification de chapitre, `node tools/voix.js <données> > textes.json && python3 tools/voix.py textes.json <données> <modèles>` (voir l'en-tête de `voix.py`) ; les mp3 et `audio/index.json` vont dans le dépôt de données. En anglais, mettre l'anglais en *italique* pour qu'il soit lu par la voix anglaise.
 - Semestres : chapitre sans `semestre` = S5 (archivé) ; `"entreprise": true` = onglet Entreprise.
 - Ne jamais modifier `revision/progres.json` ni changer l'`id` d'un élément existant.
 

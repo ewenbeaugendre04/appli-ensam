@@ -31,6 +31,7 @@ async function chargerRevision() {
 	const chs = await Promise.all((idx.chapitres || []).map((c) => lire(`revision/chapitres/${c.id}.json`, null).catch(() => null)));
 	S.data.revision = { index: idx, rendus, signalements };
 	S.data.progres = fusionProgres(progres, store.get("ae.progres.local", {}));
+	await chargerFlash();
 	R.chap = {};
 	chs.forEach((c) => { if (c) R.chap[c.id] = c; });
 	appliquerMasques();
@@ -53,14 +54,14 @@ function appliquerMasques() {
 // ---------- Signaler une question ----------
 const RAISONS = [["inutile", "Question inutile", "elle disparaît tout de suite de tes révisions"], ["mal_posee", "Mal posée ou ambiguë", ""], ["fausse", "Réponse ou correction fausse", ""], ["explication", "Explication pas claire", ""], ["autre", "Autre", ""]];
 function feuilleSignaler(k) {
-	const x = item(k); if (!x?.it) return;
-	const apercu = x.it.recto || x.it.question || x.it.terme || x.it.nom || x.it.enonce || x.it.titre || x.it.consigne || "";
+	const x = item(k), carte = document.querySelector(`[data-r-signaler="${CSS.escape(k)}"]`);
+	const apercu = carte?.dataset.apercu || x?.it?.recto || x.it.question || x.it.terme || x.it.nom || x.it.enonce || x.it.titre || x.it.consigne || "";
 	ouvrirFeuille(`<h3>Signaler cette question</h3>
 		<p class="petit">${inline(h(String(apercu).slice(0, 140)))}${String(apercu).length > 140 ? "…" : ""}</p>
 		<div class="r-raisons">${RAISONS.map(([v, l, d], i) => `<label class="choix"><input type="radio" name="sig" value="${v}" ${i === 0 ? "checked" : ""}><span>${h(l)}${d ? `<br><span class="petit">${h(d)}</span>` : ""}</span></label>`).join("")}</div>
 		<label for="sig-txt">Précise si tu veux (facultatif)</label><textarea id="sig-txt" rows="3" placeholder="Ex. deux réponses sont justes"></textarea>
 		<div class="actions"><button class="bouton" data-fermer>Annuler</button><button class="bouton plein" data-r-sig-ok="${h(k)}">Envoyer</button></div>
-		<p class="petit">La tâche de nuit corrige ou retire la question.</p>`);
+		<p class="petit">Elle sera corrigée ou retirée à la prochaine mise à jour des fiches.</p>`);
 }
 async function envoyerSignalement(k) {
 	const raison = document.querySelector('input[name="sig"]:checked')?.value || "autre";
@@ -71,7 +72,7 @@ async function envoyerSignalement(k) {
 	const carte = document.querySelector(`[data-r-signaler="${CSS.escape(k)}"]`)?.closest(".r-carte");
 	if (carte) { carte.querySelector(".r-signaler").outerHTML = `<span class="r-signale">✓ Signalé</span>`; }
 	if (raison === "inutile") appliquerMasques();
-	alerteDouce(raison === "inutile" ? "Merci ! Cette question ne te sera plus proposée." : "Merci ! Elle sera revue cette nuit.");
+	alerteDouce(raison === "inutile" ? "Merci ! Cette question ne te sera plus proposée." : "Merci ! Elle sera revue à la prochaine mise à jour.");
 	try { await modifier("revision/signalements.json", "signalements", (l) => [...l, s], "Signalement d'une question", { cible: "revision", sansSynchro: true }); }
 	catch { alerteDouce("Signalement non envoyé (hors ligne ?) : réessaie plus tard."); }
 }
@@ -102,10 +103,10 @@ function sauverProgres() {
 // ---------- Semestres ----------
 // Un chapitre sans champ « semestre » date du semestre 5. Les cours de l'onglet Outils portent « outils: true ».
 // Les chapitres « entreprise: true » vivent dans l'onglet Entreprise, hors semestres
-const semestreDe = (ch) => (ch.entreprise ? "entreprise" : ch.semestre || "S5");
+const semestreDe = (ch) => (ch.entreprise ? "entreprise" : ch.anticipation ? "anticipation" : ch.semestre || "S5");
 const nomSemestre = (s) => "Semestre " + String(s).replace(/^S/, "");
 const chapitresDe = (sem) => Object.values(R.chap).filter((c) => semestreDe(c) === sem);
-const semestresArchives = () => [...new Set(Object.values(R.chap).map(semestreDe))].filter((s) => s !== "entreprise" && s !== semestreActuel()).sort();
+const semestresArchives = () => [...new Set(Object.values(R.chap).map(semestreDe))].filter((s) => s !== "entreprise" && s !== "anticipation" && s !== semestreActuel()).sort();
 const itemsDe = (chs) => chs.flatMap((ch) => (ch.items || []).map((it) => ({ ch, it, k: cle(ch.id, it.id) })));
 
 const cle = (chapId, itemId) => `${chapId}:${itemId}`;
@@ -562,13 +563,15 @@ function vueReviser(espace = "reviser") {
 	if (ouvert && !!ouvert.entreprise === (espace === "entreprise")) return vueChapitre(ouvert);
 	if (espace === "entreprise") return vueEntreprise();
 	if (R.partiel) { const p = trouverPartiel(R.partiel); if (p) return vuePartiel(p); R.partiel = null; }
+	if (R.dossier === "anticipation") return vueAnticipation();
 	if (R.dossier) return vueDossier(R.dossier);
 	const chs = chapitresDe(semestreActuel()).filter((c) => !c.partiel);
 	const dus = tousItems().filter((x) => (RECALL.includes(x.it.type) || EXOS.includes(x.it.type)) && estDu(x.k));
 	const rendus = (S.data.revision.rendus || []).slice().sort((a, b) => b.date.localeCompare(a.date));
 	const parUe = {};
 	for (const ch of chs) (parUe[ch.ue] ||= []).push(ch);
-	return `<div class="grille deux">
+	const ant = chapitresDe("anticipation");
+	return `${ant.length ? `<div class="ligne cliquable dossier anticipation" data-r-dossier="anticipation"><div class="py-logo">🚀</div><div class="corps"><div class="t">Anticipation · ${h(nomSemestre(semestreActuel()))}</div><div class="s">${[...new Set(ant.map((c) => c.ue))].map(h).join(" · ")}</div></div><div class="petit">›</div></div>` : ""}<div class="grille deux">
 		<div class="grille">
 			${chs.length ? `<div class="hero r-hero" data-r-session="dus">
 				<div class="eti">Aujourd'hui</div>
@@ -592,7 +595,7 @@ const ligneChapitre = (ch) => {
 		<div class="s">${h(ch.matiere !== ch.ue ? ch.matiere || "" : "")}${j != null ? ` · <span class="${j <= 14 ? "retard" : ""}">partiel J-${j}</span>` : ""}</div>
 		<div class="r-barre"><span style="width:${m}%"></span></div></div><div class="petit">${m}%</div></div>`;
 };
-const cartesUe = (parUe) => Object.entries(parUe).map(([ue, liste]) => { const u = liste[0]?.entreprise ? null : uesToutes().find((x) => x.code === ue); return `<section class="carte"><h2>${h(ue)}${u?.nom ? " · " + h(u.nom) : ""}</h2>${liste.map(ligneChapitre).join("")}</section>`; }).join("");
+const cartesUe = (parUe) => Object.entries(parUe).map(([ue, liste]) => { const u = liste[0]?.entreprise || liste[0]?.anticipation ? null : uesToutes().find((x) => x.code === ue); return `<section class="carte"><h2>${h(ue)}${u?.nom ? " · " + h(u.nom) : ""}</h2>${liste.map(ligneChapitre).join("")}</section>`; }).join("");
 
 // Dossier d'un semestre terminé : les fiches et la progression sont gardées telles quelles
 function vueDossier(sem) {
@@ -604,6 +607,18 @@ function vueDossier(sem) {
 		<div class="r-actions"><button class="bouton plein" data-r-session="archive:${h(sem)}">🔀 Session sur le ${h(nomSemestre(sem).toLowerCase())}</button><button class="bouton" data-r-session="formules:${h(sem)}">✏️ Écrire les formules</button></div></section>
 		<div class="grille deux" style="margin-top:14px">${cartesUe(parUe)}
 		${modules.length ? `<section class="carte"><h2>Préparations de partiels</h2>${modules.map(ligneChapitre).join("")}</section>` : ""}</div>`;
+}
+
+// Prendre de l'avance : mêmes fiches et mêmes exercices, hors des révisions du jour
+const MATIERES_ANT = ["Mécanique des fluides", "Électricité", "Anglais"];
+function vueAnticipation() {
+	const chs = chapitresDe("anticipation"), parUe = {};
+	const rang = (u) => { const i = MATIERES_ANT.indexOf(u); return i < 0 ? 99 : i; };
+	for (const ch of [...chs].sort((a, b) => rang(a.ue) - rang(b.ue) || (a.ordre || 0) - (b.ordre || 0))) (parUe[ch.ue] ||= []).push(ch);
+	return `<button class="bouton petit-b" data-r-retour>‹ Révisions</button>
+		<section class="carte" style="margin-top:12px"><h2>🚀 Anticipation</h2><p class="petit">Les bases à revoir avant le ${h(nomSemestre(semestreActuel()).toLowerCase())}. Elles ne pèsent pas dans tes révisions du jour.</p>
+		<div class="r-actions"><button class="bouton plein" data-r-session="archive:anticipation">🔀 Session mélangée</button><button class="bouton" data-r-session="formules:anticipation">✏️ Écrire les formules</button></div></section>
+		<div class="grille deux" style="margin-top:14px">${cartesUe(parUe)}</div>`;
 }
 
 function vuePartiel(p) {
@@ -640,7 +655,7 @@ function vueChapitre(ch) {
 	const par = (t) => (ch.items || []).filter((it) => it.type === t);
 	const bloc = (titre, liste, mode = "liste") => (liste.length ? `<h2 class="section-titre r-sec">${titre}</h2><div class="grille">${liste.slice().sort((a, b) => niveauDe(a) - niveauDe(b)).map((it) => carteItem(ch, it, mode)).join("")}</div>` : "");
 	const m = maitrise(ch), j = partielDe(ch), na = niveauAutorise(ch);
-	return `<button class="bouton petit-b" data-r-retour>‹ ${ch.entreprise ? "Entreprise" : "Révisions"}</button>
+	return `<button class="bouton petit-b" data-r-retour>‹ ${ch.entreprise ? "Entreprise" : ch.anticipation ? "Anticipation" : "Révisions"}</button>
 		<div class="carte r-entete" style="--c:${couleur(ch.ue)};margin-top:12px">
 			<div class="petit">${h(ch.ue)}${ch.matiere && ch.matiere !== ch.ue ? " / " + h(ch.matiere) : ""}${j != null ? ` · partiel J-${j}` : ""} · niveau ${NIVEAUX[na]} ${na < 3 ? `(le niveau suivant s'ouvre à ${na === 1 ? 35 : 70} % de maîtrise)` : "(tout est ouvert)"}</div>
 			<h3 style="font:700 22px var(--titre);margin:4px 0 8px">${h(ch.titre)}</h3>
@@ -789,7 +804,7 @@ function demarrerSession(type) {
 		liste = melanger(liste);
 	} else if (type.startsWith("archive:")) {
 		const sem = type.slice(8);
-		titre = nomSemestre(sem);
+		titre = sem === "anticipation" ? "Anticipation" : nomSemestre(sem);
 		liste = melanger(itemsDe(chapitresDe(sem)).filter(travail)).sort((a, b) => scoreItem(a) - scoreItem(b) + (Math.random() - 0.5) * 3).slice(0, 20);
 		liste = melanger(liste);
 	} else if (type === "melange") {

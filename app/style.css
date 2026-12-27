@@ -491,3 +491,18 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 .r-eq .r-formule { overflow-x: auto; }
 .r-eq table.r-vars { table-layout: auto; width: 100%; }
 .r-eq .r-vars td:first-child { width: auto; white-space: nowrap; text-align: left; }
+
+/* Anticipation et Flash */
+.dossier.anticipation { margin-bottom: 14px; border: 1.5px solid var(--accent); }
+.fc-haut { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+.fc-fil { overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; max-width: 640px; margin: 0 auto; }
+.fc-fil::-webkit-scrollbar { display: none; }
+.fc { height: 100%; box-sizing: border-box; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; margin: 0; overflow: hidden; }
+.fc-fil .fc.r-carte { margin: 0; }
+.fc-corps { flex: 1; min-height: 0; overflow-y: auto; }
+.fc-corps h3 { font-size: 21px; margin: 14px 0 10px; }
+.fc-corps .r-md { font-size: 17px; line-height: 1.55; }
+.fc-corps .r-formule { overflow-x: auto; }
+.fc-bas { display: flex; gap: 8px; padding-top: 10px; align-items: center; justify-content: center; }
+.fc-bas .bouton:not([data-fc-son]) { flex: 1; min-height: 46px; }
+@media (max-width: 420px) { .onglets a { font-size: 10px; } }
