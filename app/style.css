@@ -552,3 +552,4 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 .deck-fin { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
 .deck-fin .emoji { font-size: 46px; }
 .deck-fin .bouton { width: 100%; max-width: 320px; }
+.fc .r-schema svg { max-height: 190px; width: 100%; }

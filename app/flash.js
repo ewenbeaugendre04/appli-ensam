@@ -157,10 +157,11 @@ function carteHtml(c, cours = false) {
 	const deja = (S.data.revision.signalements || []).some((x) => x.cle === c.k && x.statut === "en_attente");
 	return `<article class="fc r-carte" data-fc="${h(c.k)}">
 		<div class="r-tete"><div class="r-type" style="--c:var(--accent)">${h(c.type)}${c.src === "anciens" ? " · rappel" : ""}</div><div class="fc-actions">${cours ? "" : boutonRetirer(c.k, false)}${deja ? '<span class="r-signale">✓ Signalé</span>' : `<button type="button" class="r-signaler" data-r-signaler="${h(c.k)}" data-apercu="${h(c.titre)}" aria-label="Signaler un problème sur cette carte">?</button>`}</div></div>
-		<div class="fc-corps"><p class="fc-retiree" hidden>Retirée : cette carte ne te sera plus posée.</p>${cours ? "" : origineCarte(c)}<h3>${inline(h(c.titre))}</h3>${c.formule ? `<div class="r-formule">$$${h(c.formule)}$$</div>` : ""}<div class="r-md">${md(c.corps)}</div>
+		<div class="fc-corps"><p class="fc-retiree" hidden>Retirée : cette carte ne te sera plus posée.</p>${cours ? "" : origineCarte(c)}<h3>${inline(h(c.titre))}</h3>
+			${c.schema ? `<figure class="r-schema">${c.schema[0]}${c.schema[1] ? `<figcaption class="petit">${inline(h(c.schema[1]))}</figcaption>` : ""}</figure>` : ""}
+			${c.formule ? `<div class="r-formule">$$${h(c.formule)}$$</div>` : ""}<div class="r-md">${md(c.corps)}</div>
 			${c.image ? `<figure class="fc-image">${c.image.svg}<figcaption>${inline(h(c.image.legende))}</figcaption></figure>` : ""}
 			${c.eq.map((e) => blocEq(e, c.formule)).join("")}
-			${c.schema ? `<figure class="r-schema">${c.schema[0]}${c.schema[1] ? `<figcaption class="petit">${inline(h(c.schema[1]))}</figcaption>` : ""}</figure>` : ""}
 			${c.plus ? `<details class="r-detail"><summary>En savoir plus</summary><div class="r-md">${md(c.plus)}</div></details>` : ""}</div>
 		${FL.sons[c.son] ? '<div class="fc-bas"><button type="button" class="bouton" data-fc-son aria-label="Écouter la carte">🔊 Écouter</button></div>' : ""}
 	</article>`;
