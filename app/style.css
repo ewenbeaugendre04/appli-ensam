@@ -496,7 +496,7 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 
 /* Anticipation et Flash */
 .dossier.anticipation { margin-bottom: 14px; border: 1.5px solid var(--accent); }
-.fc-haut { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+.fc-haut { display: flex; justify-content: flex-end; align-items: center; margin-bottom: 8px; gap: 8px; }
 .fc-fil { overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; max-width: 640px; margin: 0 auto; }
 .fc-fil::-webkit-scrollbar { display: none; }
 .fc { height: 100%; box-sizing: border-box; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; margin: 0; overflow: hidden; }
@@ -506,7 +506,13 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 .fc-corps .r-md { font-size: 17px; line-height: 1.55; }
 .fc-corps .r-formule { overflow-x: auto; }
 .fc-bas { display: flex; gap: 8px; padding-top: 10px; align-items: center; justify-content: center; }
-.fc-bas .bouton:not([data-fc-son]) { flex: 1; min-height: 46px; }
+.fc-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.fc-retirer { border: 0; background: transparent; color: var(--texte-2, #8a8079); font-size: 11px; text-decoration: underline; padding: 6px 2px; cursor: pointer; white-space: nowrap; }
+.fc-retiree { margin: 10px 0 0; font-weight: 600; color: var(--accent); }
+.fc-eq table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0 10px; }
+.fc-eq th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; opacity: .6; font-weight: 600; }
+.fc-eq td, .fc-eq th { padding: 5px 6px 5px 0; border-bottom: 1px solid var(--fond-2); vertical-align: top; }
+.fc-eq td:first-child, .fc-eq td:last-child { white-space: nowrap; }
 @media (max-width: 420px) { .onglets a { font-size: 10px; } }
 /* petits écrans : la date garde sa place à côté des trois boutons */
 @media (max-width: 360px) { .accueil-haut .pastilles .pastille-notes:not(.pastille-reglages) svg { display: none; } .accueil-haut .pastilles .pastille-notes:not(.pastille-reglages) { padding: 7px 9px; } }

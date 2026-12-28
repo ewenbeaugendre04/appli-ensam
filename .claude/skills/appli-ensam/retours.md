@@ -16,3 +16,6 @@
 | 27/12/2026 | Grosses lacunes en anglais, objectif TOEIC. | Anglais depuis les bases (conjugaison, grammaire, vocabulaire, méthode TOEIC), exemples en anglais avec traduction. |
 | 28/12/2026 | Plutôt un bouton Réglages sur l'accueil, et le retirer du menu du bas. | Menu du bas réservé à l'usage quotidien ; les Réglages s'ouvrent par la roue dentée en haut de l'accueil. |
 | 28/12/2026 | Après la mise en ligne, le bouton Réglages n'apparaissait pas. | Le cache des appareils peut mélanger anciens et nouveaux fichiers : sw.js revalide à chaque chargement ; ne pas dire « c'est visible » sans préciser de fermer puis rouvrir. |
+| 28/12/2026 | Sur les cartes : voir l'équation, ses symboles et unités, un schéma ; pas de « compris / pas compris », des répétitions, un tout petit « ne plus poser » en haut. Aussi les anciens cours ; 50 cartes par jour d'environ 30 s. | Flash : illustrer chaque notion ; aucune action facile à toucher par erreur ; cartes courtes, rappels réguliers. |
+| 28/12/2026 | Pas de compteur ni de barre : lire à son rythme. | Flash : aucun suivi d'avancement affiché. |
+| 28/12/2026 | Voix : prononciations fausses (le « o » de « mode »). | Contrôler les phonèmes (`tokenizer.phonemize`) : mots lus à l'anglaise et o fermé au pluriel ; corriger dans `tools/voix.py` puis réenregistrer. |

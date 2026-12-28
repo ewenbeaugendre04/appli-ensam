@@ -1,6 +1,6 @@
 "use strict";
-// Onglet Flash : des cartes courtes à faire défiler, sans rien répondre. « Compris » les retire,
-// « Pas compris » les fait revenir. Rien ne compte dans la maîtrise des chapitres.
+// Onglet Flash : des cartes courtes à faire défiler, sans rien répondre. Elles reviennent régulièrement ;
+// « Ne plus poser » retire une carte. Rien ne compte dans la maîtrise des chapitres.
 // Le début du fichier (fabrication des cartes et du texte lu) sert aussi à tools/voix.js.
 
 const DIT = { alpha: "alpha", beta: "bêta", gamma: "gamma", delta: "delta", varepsilon: "epsilon", zeta: "zêta", eta: "êta", theta: "thêta", lambda: "lambda", mu: "mu", nu: "nu", xi: "ksi", pi: "pi", rho: "rô", sigma: "sigma", tau: "tau", varphi: "phi", psi: "psi", omega: "oméga", Delta: "delta", Omega: "oméga", Sigma: "somme", Phi: "phi", partial: "d rond", nabla: "nabla", cdot: "fois", times: "fois", int: "intégrale de", sum: "somme des", infty: "l'infini", sin: "sinus", cos: "cosinus", tan: "tangente", ln: "logarithme de", log: "log de", exp: "exponentielle de", det: "déterminant" };
@@ -45,24 +45,37 @@ function empreinte(segments) {
 }
 const sections = (texte) => String(texte || "").split(/^###\s+/m).slice(1).map((s) => { const [titre, ...reste] = s.split("\n"); return { titre: titre.trim(), corps: reste.join("\n").trim() }; }).filter((s) => s.corps && !/^Notations/.test(s.titre));
 
-// Toutes les cartes d'un chapitre
+// Environ 30 secondes de lecture par carte : le reste passe dans « En savoir plus »
+function couper30s(c) {
+	if (!c.corps || c.corps.length <= 600) return c;
+	const lignes = c.corps.split("\n");
+	let n = 0, i = 0;
+	while (i < lignes.length && (i === 0 || n + lignes[i].length <= 600)) n += lignes[i++].length;
+	if (i >= lignes.length) return c;
+	return { ...c, corps: lignes.slice(0, i).join("\n"), plus: [lignes.slice(i).join("\n"), c.plus].filter(Boolean).join("\n") };
+}
+
+// Toutes les cartes d'un chapitre. `illustrations` (par carte) ajoute équations et schéma : affichés, pas lus.
 function cartesDeChapitre(ch, lire) {
 	const anglais = ch.ue === "Anglais", out = [];
-	const ajoute = (k, type, c) => {
+	const ajoute = (k, type, c, auto = {}) => {
 		const lu = [c.titre, c.formule ? `$${c.formule}$` : "", c.corps].filter(Boolean).join(".\n");
 		const dit = aDire(lu.length > 700 ? lu.slice(0, lu.lastIndexOf(" ", 700)) : lu, anglais, lire);
-		// la syntaxe LaTeX ne se lit pas à voix haute
-		const muette = dit.some(([, t]) => t.includes("\\"));
-		out.push({ k: `${ch.id}:${k}`, ch: ch.id, ue: ch.ue, chapitre: ch.titre, type, ...c, dit, son: muette ? "" : empreinte(dit) });
+		// la syntaxe LaTeX ne se lit pas à voix haute ; les fiches de LV1 mêlent anglais et français sans repère
+		const muette = ch.ue === "LV1" || dit.some(([, t]) => t.includes("\\"));
+		const illus = ch.illustrations?.[k] || {};
+		out.push({ k: `${ch.id}:${k}`, ch: ch.id, ue: ch.ue, chapitre: ch.titre, type, ...couper30s(c), eq: illus.eq || auto.eq || [], schema: illus.schema || auto.schema || null, dit, son: muette ? "" : empreinte(dit) });
 	};
+	const schemaDe = (it) => (it.schema ? [it.schema, it.schemaLegende || ""] : null);
 	for (const it of ch.items || []) {
 		if (it.masque) continue;
-		if (it.type === "flash") ajoute(it.id, "Question", { titre: it.recto, corps: it.verso, plus: it.aide?.simple || "" });
-		else if (it.type === "definition") ajoute(it.id, "Définition", { titre: it.terme, corps: it.definition, plus: it.aide?.simple || "" });
-		else if (it.type === "equation") ajoute(it.id, "Équation", { titre: it.nom, formule: it.formule, corps: it.aide?.simple || it.quand || "", plus: (it.variables || []).map(([s, sens, u]) => `- $${s}$ : ${sens}${u ? ` (${u})` : ""}`).join("\n") });
+		const auto = { eq: it.eq ? [it.eq] : [], schema: schemaDe(it) };
+		if (it.type === "flash") ajoute(it.id, "Question", { titre: it.recto, corps: it.verso, plus: it.aide?.simple || "" }, auto);
+		else if (it.type === "definition") ajoute(it.id, "Définition", { titre: it.terme, corps: it.definition, plus: it.aide?.simple || "" }, auto);
+		else if (it.type === "equation") ajoute(it.id, "Équation", { titre: it.nom, formule: it.formule, corps: it.aide?.simple || it.quand || "", plus: it.aide?.exemple ? `### Exemple\n${it.aide.exemple}` : "" }, { eq: [{ formule: it.formule, lettres: it.variables || [] }], schema: schemaDe(it) });
 		else if (it.type === "fiche") {
 			[...sections(it.contenu), ...sections(it.detail)].forEach((s, i) => ajoute(`${it.id}.s${i}`, "Le cours", { titre: s.titre, corps: s.corps }));
-			(it.equations || []).forEach((e, i) => ajoute(`${it.id}.e${i}`, "Équation", { titre: e.nom, formule: e.formule, corps: e.phenomene, plus: [(e.lettres || []).map(([s, sens, u]) => `- ${s} : ${sens}${u && u !== "—" ? ` (${u})` : ""}`).join("\n"), e.exemple ? `### Exemple\n${e.exemple}` : ""].filter(Boolean).join("\n") }));
+			(it.equations || []).forEach((e, i) => ajoute(`${it.id}.e${i}`, "Équation", { titre: e.nom, formule: e.formule, corps: e.phenomene, plus: e.exemple ? `### Exemple\n${e.exemple}` : "" }, { eq: [e], schema: schemaDe(it) }));
 		}
 	}
 	return out;
@@ -75,7 +88,8 @@ const FL = { file: [], revenir: [], recents: [], n: 0, cartes: null, sons: {}, j
 // Semestre en cours, entreprise ; l'anticipation tant que le semestre en cours n'a pas encore de cours
 function paquetFlash() {
 	const cours = chapitresDe(semestreActuel()).filter((c) => !c.partiel);
-	const sources = { cours, entreprise: chapitresDe("entreprise"), anticipation: cours.length ? [] : chapitresDe("anticipation") };
+	const anciens = semestresArchives().flatMap((s) => chapitresDe(s)).filter((c) => !c.partiel);
+	const sources = { cours, entreprise: chapitresDe("entreprise"), anticipation: cours.length ? [] : chapitresDe("anticipation"), anciens };
 	const inutiles = new Set((S.data.revision?.signalements || []).filter((x) => x.raison === "inutile" && x.statut !== "garde").map((x) => x.cle));
 	const m = new Map();
 	for (const [src, chs] of Object.entries(sources)) for (const ch of chs) for (const c of cartesDeChapitre(ch, lireLatex)) if (!inutiles.has(c.k)) m.set(c.k, { ...c, src });
@@ -94,42 +108,49 @@ function noterFlash(k, e) {
 		modifier("revision/flash.json", "flash", (d) => fusionFlash(d, local), "Cartes flash vues", { cible: "revision", defaut: {}, sansSynchro: true }).catch(() => {});
 	}, 8000);
 }
-// La carte suivante : surtout du neuf, les « pas compris » reviennent vite, une ancienne de temps en temps
+const retiree = (x) => x?.e === "x" || x?.e === "c";
+const POIDS = { cours: 3, entreprise: 3, anticipation: 3, anciens: 2 };
+// La carte suivante : surtout du neuf, et une carte déjà vue (la plus ancienne) toutes les quatre
 function suivante() {
-	const etat = etatFlash(), ok = (k) => FL.cartes.has(k) && etat[k]?.e !== "c" && !FL.recents.includes(k);
+	const etat = etatFlash(), ok = (k) => !retiree(etat[k]) && !FL.recents.includes(k);
+	const libres = [...FL.cartes.keys()].filter(ok), neuves = libres.filter((x) => !etat[x]);
+	const hasard = (l) => l[Math.floor(Math.random() * l.length)];
+	const reprise = () => hasard(libres.filter((x) => etat[x]).sort((a, b) => etat[a].d.localeCompare(etat[b].d)).slice(0, 15));
 	let k = null;
-	FL.n++;
-	// une carte « pas comprise » revient même si elle vient de passer
-	const i = FL.revenir.findIndex((r) => r.a <= FL.n && FL.cartes.has(r.k) && etat[r.k]?.e === "r");
-	if (i >= 0) k = FL.revenir.splice(i, 1)[0].k;
-	if (!k) {
-		const libres = [...FL.cartes.keys()].filter(ok), neuves = libres.filter((x) => !etat[x]);
-		const anciennes = (e) => libres.filter((x) => etat[x]?.e === e).sort((a, b) => etat[a].d.localeCompare(etat[b].d));
-		const hasard = (l) => l[Math.floor(Math.random() * l.length)];
-		if (FL.n % 6 === 0) k = anciennes("r")[0];
-		else if (FL.n % 11 === 0) k = hasard(anciennes("v").slice(0, 20));
-		if (!k && neuves.length) { const src = hasard([...new Set(neuves.map((x) => FL.cartes.get(x).src))]); k = hasard(neuves.filter((x) => FL.cartes.get(x).src === src)); }
-		if (!k) k = anciennes("r")[0] || hasard(anciennes("v").slice(0, 10));
+	if (++FL.n % 4 === 0) k = reprise();
+	if (!k && neuves.length) {
+		const srcs = [...new Set(neuves.map((x) => FL.cartes.get(x).src))];
+		const src = hasard(srcs.flatMap((s) => Array(POIDS[s] || 1).fill(s)));
+		k = hasard(neuves.filter((x) => FL.cartes.get(x).src === src));
 	}
+	k ||= reprise();
 	if (!k) { FL.recents = []; return null; }
-	FL.recents = [...FL.recents, k].slice(-Math.min(25, Math.floor(FL.cartes.size / 2)));
+	FL.recents = [...FL.recents, k].slice(-Math.min(15, Math.floor(FL.cartes.size / 2)));
 	return FL.cartes.get(k);
 }
+// Une équation : sa forme, puis chaque symbole avec son sens et son unité
+function blocEq(e, dejaLa) {
+	const lignes = (e.lettres || []).map(([s, sens, u]) => `<tr><td>${inline(h(s))}</td><td>${inline(h(sens))}</td><td>${u && !/^[—–-]$/.test(u) ? inline(h(u)) : ""}</td></tr>`).join("");
+	return `<div class="fc-eq">${e.formule && e.formule !== dejaLa ? `<div class="r-formule">$$${h(e.formule)}$$</div>` : ""}${lignes ? `<table><tr><th>Symbole</th><th>Ce que c'est</th><th>Unité</th></tr>${lignes}</table>` : ""}</div>`;
+}
+const boutonRetirer = (c, retire) => `<button type="button" class="fc-retirer" data-fc-retirer="${h(c)}">${retire ? "Annuler" : "Ne plus poser"}</button>`;
 function carteHtml(c) {
 	const deja = (S.data.revision.signalements || []).some((x) => x.cle === c.k && x.statut === "en_attente");
 	return `<article class="fc r-carte" data-fc="${h(c.k)}">
-		<div class="r-tete"><div class="r-type" style="--c:var(--accent)">${h(c.type)} · ${h(c.ue)}</div>${deja ? '<span class="r-signale">✓ Signalé</span>' : `<button type="button" class="r-signaler" data-r-signaler="${h(c.k)}" data-apercu="${h(c.titre)}" aria-label="Signaler un problème sur cette carte">?</button>`}</div>
-		<div class="fc-corps"><h3>${inline(h(c.titre))}</h3>${c.formule ? `<div class="r-formule">$$${h(c.formule)}$$</div>` : ""}<div class="r-md">${md(c.corps)}</div>
+		<div class="r-tete"><div class="r-type" style="--c:var(--accent)">${h(c.type)} · ${h(c.ue)}${c.src === "anciens" ? " · rappel" : ""}</div><div class="fc-actions">${boutonRetirer(c.k, false)}${deja ? '<span class="r-signale">✓ Signalé</span>' : `<button type="button" class="r-signaler" data-r-signaler="${h(c.k)}" data-apercu="${h(c.titre)}" aria-label="Signaler un problème sur cette carte">?</button>`}</div></div>
+		<div class="fc-corps"><p class="fc-retiree" hidden>Retirée : cette carte ne te sera plus posée.</p><h3>${inline(h(c.titre))}</h3>${c.formule ? `<div class="r-formule">$$${h(c.formule)}$$</div>` : ""}<div class="r-md">${md(c.corps)}</div>
+			${c.eq.map((e) => blocEq(e, c.formule)).join("")}
+			${c.schema ? `<figure class="r-schema">${c.schema[0]}${c.schema[1] ? `<figcaption class="petit">${inline(h(c.schema[1]))}</figcaption>` : ""}</figure>` : ""}
 			${c.plus ? `<details class="r-detail"><summary>En savoir plus</summary><div class="r-md">${md(c.plus)}</div></details>` : ""}
 			<div class="petit">${h(c.chapitre)}</div></div>
-		<div class="fc-bas">${FL.sons[c.son] ? '<button type="button" class="bouton" data-fc-son aria-label="Écouter la carte">🔊</button>' : ""}<button type="button" class="bouton" data-fc-note="r">Pas compris</button><button type="button" class="bouton plein" data-fc-note="c">✓ Compris</button></div>
+		${FL.sons[c.son] ? '<div class="fc-bas"><button type="button" class="bouton" data-fc-son aria-label="Écouter la carte">🔊 Écouter</button></div>' : ""}
 	</article>`;
 }
 function ajouterCartes(nb) {
 	const fil = $("#fc-fil");
 	for (let i = 0; i < nb; i++) {
 		const c = suivante();
-		if (!c) { if (!fil.querySelector(".fc-fin")) fil.insertAdjacentHTML("beforeend", '<article class="fc fc-fin"><div class="fc-corps"><h3>Tu as tout vu 🎉</h3><p>Toutes les cartes sont comprises ou viennent de passer. Reviens plus tard.</p></div></article>'); return; }
+		if (!c) { if (!fil.querySelector(".fc-fin")) fil.insertAdjacentHTML("beforeend", '<article class="fc fc-fin"><div class="fc-corps"><h3>Tu as tout vu 🎉</h3><p>Les cartes restantes viennent de passer. Reviens plus tard.</p></div></article>'); return; }
 		fil.insertAdjacentHTML("beforeend", carteHtml(c));
 		const el = fil.lastElementChild;
 		formules(el); FL.obs.observe(el);
@@ -140,8 +161,7 @@ function vueFlash() {
 	const voix = store.get("ae.voix", false);
 	setTimeout(demarrerFlash, 0);
 	if (!cartes.size) return '<section class="carte"><p class="vide">Pas encore de carte à montrer.</p></section>';
-	const compris = [...cartes.keys()].filter((k) => etatFlash()[k]?.e === "c").length;
-	return `<div class="fc-haut"><span class="petit">${compris} comprises sur ${cartes.size}</span><button type="button" class="bouton petit-b ${voix ? "plein" : ""}" data-fc-voix>${voix ? "🔊 Voix activée" : "🔈 Voix coupée"}</button></div><div id="fc-fil" class="fc-fil"></div>`;
+	return `<div class="fc-haut"><button type="button" class="bouton petit-b ${voix ? "plein" : ""}" data-fc-voix>${voix ? "🔊 Voix activée" : "🔈 Voix coupée"}</button></div><div id="fc-fil" class="fc-fil"></div>`;
 }
 function demarrerFlash() {
 	const fil = $("#fc-fil");
@@ -192,7 +212,7 @@ async function chargerFlash() {
 	store.set("ae.sons", FL.sons);
 }
 if (typeof document !== "undefined") document.addEventListener("click", (e) => {
-	const b = e.target.closest("[data-fc-voix],[data-fc-son],[data-fc-note]");
+	const b = e.target.closest("[data-fc-voix],[data-fc-son],[data-fc-retirer]");
 	if (!b) return;
 	const carte = b.closest(".fc");
 	if ("fcVoix" in b.dataset) {
@@ -205,10 +225,11 @@ if (typeof document !== "undefined") document.addEventListener("click", (e) => {
 		deverrouiller();
 		if (FL.joue === carte.dataset.fc && !lecteur.paused) couper(); else lireCarte(carte.dataset.fc);
 	} else {
-		const k = carte.dataset.fc, etat = b.dataset.fcNote;
-		noterFlash(k, etat);
-		if (etat === "r") FL.revenir.push({ k, a: FL.n + 5 });
-		carte.querySelector(".fc-bas").innerHTML = `<span class="r-signale">${etat === "c" ? "✓ Compris, tu ne la reverras plus" : "Elle reviendra bientôt"}</span>`;
-		setTimeout(() => carte.nextElementSibling?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 250);
+		// « Annuler » au second appui : la carte redevient une carte vue
+		const k = carte.dataset.fc, retirer = !retiree(etatFlash()[k]);
+		noterFlash(k, retirer ? "x" : "o");
+		b.textContent = retirer ? "Annuler" : "Ne plus poser";
+		carte.querySelector(".fc-retiree").hidden = !retirer;
+		carte.querySelector(".fc-corps").scrollTop = 0;
 	}
 });

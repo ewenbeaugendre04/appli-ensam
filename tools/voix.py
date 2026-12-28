@@ -4,7 +4,7 @@ pip install kokoro-onnx lameenc ; modèles : github.com/thewh1teagle/kokoro-onnx
 node tools/voix.js <données> > textes.json && python3 tools/voix.py textes.json <données> <dossier des modèles>
 Ne refait que les textes nouveaux ou modifiés. Une part sur N : ajouter « i N ».
 """
-import json, os, sys
+import json, os, re, sys
 import numpy as np, lameenc
 from kokoro_onnx import Kokoro
 
@@ -16,6 +16,23 @@ cartes = json.load(open(textes))
 k = Kokoro(os.path.join(modeles, "kokoro-v1.0.onnx"), os.path.join(modeles, "voices-v1.0.bin"))
 VOIX = {"fr": ("ff_siwis", "fr-fr", 1.0), "en": ("bf_emma", "en-gb", 0.92)}
 
+# Mots que le phonétiseur français lit à l'anglaise ou mal : on les lui écrit comme ils se disent
+DITS = {"thêta": "tèta", "rythme": "ritme", "rythmes": "ritme", "logarithme": "logaritme", "logarithmique": "logaritmique", "hooke": "houque",
+        "newton": "nioutonne", "newtons": "nioutonne", "maxwell": "maksouelle", "young": "yeung", "green": "grine", "wilson": "ouilsonne",
+        "darcy": "darsi", "charpy": "charpi", "rayleigh": "rélé", "weibull": "vaïboule", "wöhler": "veuleur", "griffith": "grifite",
+        "michell": "michelle", "époxy": "époksi", "polyéthylène": "poliétilène", "exothermique": "egzotermique"}
+
+def francais(texte):
+    texte = re.sub(r"[A-Za-zÀ-ÿ]+", lambda m: DITS.get(m.group().lower(), m.group()), texte)
+    # « les modes » sortait avec un o fermé : au singulier, le o est bien ouvert
+    return re.sub(r"(?i)\b(\w*o(?:b|c|d|f|g|l|m|n|p|qu|r|t|v)e)s\b", r"\1", texte)
+
+def phonemes(texte, code):
+    if code == "fr-fr":
+        texte = francais(texte)
+    # « (en) … (fr) » : marques de changement de langue, qui étaient prononcées
+    return re.sub(r"\([a-z-]+\)", "", k.tokenizer.phonemize(texte, code))
+
 for n, (son, segments) in enumerate(cartes):
     fichier = os.path.join(sortie, son + ".mp3")
     if n % sur != part or os.path.exists(fichier):
@@ -24,7 +41,7 @@ for n, (son, segments) in enumerate(cartes):
     for langue, texte in segments:
         voix, code, vitesse = VOIX[langue]
         try:
-            audio, sr = k.create(texte, voice=voix, speed=vitesse, lang=code)
+            audio, sr = k.create(phonemes(texte, code), voice=voix, speed=vitesse, lang=code, is_phonemes=True)
         except Exception as e:  # texte trop long ou illisible : on le signale et on continue
             print("échec", son, e, flush=True)
             morceaux = []
