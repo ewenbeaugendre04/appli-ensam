@@ -13,7 +13,7 @@ const deckPosition = (d) => Math.round(d.scrollLeft / (d.clientWidth || 1));
 function demarrerDeck(total, depart, change) {
 	const d = $("#deck");
 	if (!d) return;
-	const nav = $("#onglets").offsetHeight, pied = document.querySelector(".deck-nav").offsetHeight;
+	const nav = window.innerHeight - $("#onglets").getBoundingClientRect().top, pied = document.querySelector(".deck-nav").offsetHeight;
 	d.style.height = `${Math.max(300, window.innerHeight - d.getBoundingClientRect().top - nav - pied - 44)}px`;
 	let vu = -1;
 	const maj = () => {
@@ -58,7 +58,7 @@ function vueCours(ch) {
 }
 
 // ---------- Matière puis module ----------
-const TEINTES = ["#8a1c2c", "#2f6f9f", "#2e7d5b", "#b7791f", "#6b4fa0", "#c2412d", "#2b8a8a", "#9a4f7a", "#5b6b2f", "#44617a"];
+const TEINTES = ["#1f5ccf", "#2f6f9f", "#2e7d5b", "#b7791f", "#6b4fa0", "#c2412d", "#2b8a8a", "#9a4f7a", "#5b6b2f", "#44617a"];
 const ICONES = [[/fluide-structure|fluide/i, "🌊"], [/électri/i, "⚡"], [/anglais|lv1/i, "🇬🇧"], [/math|mati$/i, "📐"], [/latex/i, "⌨️"], [/nucl|culture/i, "⚛️"], [/vibr|dynamique/i, "〰️"], [/mécanique|milieux|mmc|mdsi/i, "⚙️"], [/copi/i, "🔩"], [/orei|sgei/i, "📊"], [/repi/i, "🏭"]];
 const icone = (ue) => (ue === "MATI" ? "🧪" : ICONES.find(([r]) => r.test(ue))?.[1] || "📚");
 function tuilesUe(parUe) {

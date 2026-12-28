@@ -257,7 +257,7 @@ function dansCombien(iso) {
 function hero() {
 	const now = new Date().toISOString();
 	const e = cours().find((x) => x.fin > now && !x.journee);
-	if (!e) return `<div class="hero calme"><div class="eti">Prochain cours</div><div class="nom">Rien de prévu</div><div class="info">Profite-en pour réviser.</div></div>`;
+	if (!e) return `<div class="hero calme" data-ic="🎧"><div class="eti">Prochain cours</div><div class="nom">Rien de prévu</div><div class="info">Profite-en pour réviser.</div></div>`;
 	const mat = matiereDe(e);
 	return `<div class="hero" style="--c:${couleur(mat)}" data-cours="${h(e.uid)}">
 		<span class="dans">${h(dansCombien(e.debut))}</span>

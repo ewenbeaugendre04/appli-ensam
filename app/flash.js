@@ -195,7 +195,7 @@ function demarrerFlash() {
 		if (fil.lastElementChild === el || fil.lastElementChild.previousElementSibling === el) ajouterCartes(3);
 		if (store.get("ae.voix", false)) lireCarte(k); else couper();
 	}), { root: fil, threshold: 0.6 });
-	const nav = $("#onglets").offsetHeight;
+	const nav = window.innerHeight - $("#onglets").getBoundingClientRect().top;
 	fil.style.height = `${Math.max(320, window.innerHeight - fil.getBoundingClientRect().top - nav - 34)}px`;
 	ajouterCartes(4);
 }
