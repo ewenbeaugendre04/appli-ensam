@@ -14,3 +14,4 @@
 | 27/12/2026 | Vouloir prendre de l'avance sur le semestre suivant : mécanique des fluides, électricité, anglais, en partant de zéro. | Anticipation : expliquer comme à quelqu'un qui découvre, phénomène et exemples avant les formules. |
 | 27/12/2026 | Vouloir un fil de cartes courtes à faire défiler, sans répondre, avec une voix fluide et un accent correct. | Onglet Flash : cartes courtes, infinies, compris / pas compris, voix neuronale enregistrée. |
 | 27/12/2026 | Grosses lacunes en anglais, objectif TOEIC. | Anglais depuis les bases (conjugaison, grammaire, vocabulaire, méthode TOEIC), exemples en anglais avec traduction. |
+| 28/12/2026 | Plutôt un bouton Réglages sur l'accueil, et le retirer du menu du bas. | Menu du bas réservé à l'usage quotidien ; les Réglages s'ouvrent par la roue dentée en haut de l'accueil. |

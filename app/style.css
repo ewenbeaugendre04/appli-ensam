@@ -292,6 +292,8 @@ button.lien { background: none; border: 0; color: var(--accent, #c0572f); text-d
 .accueil-haut { margin: -2px 0 16px; }
 .accueil-haut .date-jour { margin: 0; }
 .pastille-notes { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 10px; border-radius: 99px; background: var(--carte); box-shadow: var(--ombre); color: var(--texte); text-decoration: none; font: 600 14px var(--titre); flex: none; }
+.accueil-haut .pastilles { display: flex; gap: 6px; align-items: center; flex: none; }
+.pastille-reglages { padding: 6px 8px; }
 .pastille-notes svg { width: 20px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .pastille-notes b { background: var(--accent); color: #fff; border-radius: 99px; font-size: 11px; min-width: 18px; height: 18px; display: inline-grid; place-items: center; padding: 0 5px; }
 .notes-tete { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
@@ -506,3 +508,5 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 .fc-bas { display: flex; gap: 8px; padding-top: 10px; align-items: center; justify-content: center; }
 .fc-bas .bouton:not([data-fc-son]) { flex: 1; min-height: 46px; }
 @media (max-width: 420px) { .onglets a { font-size: 10px; } }
+/* petits écrans : la date garde sa place à côté des trois boutons */
+@media (max-width: 360px) { .accueil-haut .pastilles .pastille-notes:not(.pastille-reglages) svg { display: none; } .accueil-haut .pastilles .pastille-notes:not(.pastille-reglages) { padding: 7px 9px; } }

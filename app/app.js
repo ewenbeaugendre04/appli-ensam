@@ -459,7 +459,7 @@ const VUES = {
 		const ev = S.data.events;
 		const nNouv = notesNouvelles().length;
 		return `<div class="accueil-haut"><p class="date-jour">${h(fmt(new Date(), { weekday: "long", day: "numeric", month: "long" }))}</p>
-		<a href="#notes" class="pastille-notes" aria-label="Mes notes${nNouv ? ` (${nNouv} nouvelles)` : ""}"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5z"/><path d="M6 10.5v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 8v6"/></svg>Notes${nNouv ? `<b>${nNouv}</b>` : ""}</a></div>
+		<span class="pastilles"><a href="#notes" class="pastille-notes" aria-label="Mes notes${nNouv ? ` (${nNouv} nouvelles)` : ""}"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5z"/><path d="M6 10.5v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 8v6"/></svg>Notes${nNouv ? `<b>${nNouv}</b>` : ""}</a><a href="#reglages" class="pastille-notes pastille-reglages" aria-label="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a></span></div>
 		<div class="grille deux">
 			<div class="grille">
 				${hero()}
@@ -783,7 +783,7 @@ function rendre() {
 	const v = (location.hash.slice(1) || "accueil").replace(/^(matieres|outils)$/, "entreprise");
 	S.vue = VUES[v] ? v : "accueil";
 	$("#titre").textContent = TITRES[S.vue];
-	document.querySelectorAll("#onglets a").forEach((a) => a.classList.toggle("actif", a.dataset.v === S.vue));
+	document.querySelectorAll("#onglets a").forEach((a) => a.classList.toggle("actif", a.dataset.v === (S.vue === "reglages" ? "accueil" : S.vue)));
 	$("#btn-ajout").hidden = !S.token || S.vue === "reviser" || S.vue === "entreprise" || S.vue === "flash" || S.vue === "notes";
 	$("#onglets").hidden = !S.token;
 	if (S.vue !== "flash") couper();
