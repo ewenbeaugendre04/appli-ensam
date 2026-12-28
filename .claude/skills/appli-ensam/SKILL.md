@@ -33,7 +33,7 @@ Ce dépôt est **public** : n'y écrire aucune donnée personnelle (nom, e-mail,
 - Ne jamais modifier `revision/progres.json` ni changer l'`id` d'un élément existant.
 
 ## Ajouter un fichier à l'appli
-Le déclarer dans `app/index.html` (ordre : avant ceux qui l'utilisent) et dans `app/sw.js`, et **incrémenter le nom du cache** dans `sw.js`, sinon les appareils gardent l'ancienne version.
+Le déclarer dans `app/index.html` (ordre : avant ceux qui l'utilisent) et dans `app/sw.js`, et **incrémenter le nom du cache** dans `sw.js` **et le `?v=` des scripts et du style dans `index.html`** (même numéro), sinon les appareils gardent ou mélangent l'ancienne version.
 
 ## Contenu
 - Jamais la formule dans l'énoncé avant que l'étudiant ait cherché.

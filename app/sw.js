@@ -20,6 +20,6 @@ self.addEventListener("fetch", (e) => {
   // de cache de GitHub Pages mélangent anciens et nouveaux fichiers.
   e.respondWith(
     fetch(e.request.url, { cache: "no-cache" }).then((r) => { const copie = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copie)); return r; })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match("index.html")))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
   );
 });
