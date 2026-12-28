@@ -522,3 +522,33 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 @media (max-width: 420px) { .onglets a { font-size: 10px; } }
 /* petits écrans : la date garde sa place à côté des trois boutons */
 @media (max-width: 360px) { .accueil-haut .pastilles .pastille-notes:not(.pastille-reglages) svg { display: none; } .accueil-haut .pastilles .pastille-notes:not(.pastille-reglages) { padding: 7px 9px; } }
+
+/* Matières et modules en tuiles */
+.ue-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 14px; }
+.ue-tuile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 108px; padding: 14px; text-align: left; border: 0; border-top: 4px solid var(--c, var(--accent)); border-radius: 16px; background: var(--carte); box-shadow: var(--ombre); color: inherit; font: inherit; cursor: pointer; transition: transform .12s; }
+.ue-tuile:active { transform: scale(.97); }
+.ue-tuile .ue-icone { font-size: 26px; line-height: 1.2; }
+.ue-tuile b { font-size: 16px; line-height: 1.25; }
+.ue-tuile small { font-size: 12px; opacity: .65; line-height: 1.3; }
+.ue-tuile .r-barre { width: 100%; margin-top: auto; }
+.tout-liste { margin-top: 18px; }
+.tout-liste > summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+/* Paquet de cartes à faire glisser */
+.deck-tete { display: flex; align-items: center; gap: 10px; }
+.deck-tete strong { flex: 1; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deck-tete .petit { min-width: 40px; text-align: right; }
+.deck-barre { margin: 8px 0 10px; }
+.deck { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; max-width: 700px; margin: 0 auto; }
+.deck::-webkit-scrollbar { display: none; }
+.deck-page { flex: 0 0 100%; min-width: 0; height: 100%; box-sizing: border-box; overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; padding: 2px 3px 8px; }
+.deck-page > .r-carte { margin: 0; min-height: calc(100% - 4px); box-sizing: border-box; }
+.deck-page > .deck-chapitre + .r-carte { min-height: calc(100% - 26px); }
+.deck-chapitre { margin: 0 0 6px 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deck-page > .fc { height: 100%; }
+.deck-nav { display: flex; gap: 10px; max-width: 700px; margin: 10px auto 0; }
+.deck-nav .large { flex: 1; }
+.deck-nav .bouton:disabled { opacity: .35; }
+.deck-nav.fin [data-r-suivant] { visibility: hidden; }
+.deck-fin { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.deck-fin .emoji { font-size: 46px; }
+.deck-fin .bouton { width: 100%; max-width: 320px; }

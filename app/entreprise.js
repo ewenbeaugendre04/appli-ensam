@@ -13,7 +13,7 @@ function vueEntreprise() {
 	const parUe = {};
 	const rang = (u) => { const i = MATIERES_ENT.indexOf(u); return i < 0 ? 99 : i; };
 	for (const ch of [...chs].sort((a, b) => rang(a.ue) - rang(b.ue) || (a.ordre || 0) - (b.ordre || 0))) (parUe[ch.ue] ||= []).push(ch);
-	return `<div class="grille deux">
+	return `${tuilesUe(parUe)}<div class="grille deux" style="margin-top:14px">
 		<div class="grille">
 			${chs.length ? `<div class="hero r-hero" data-r-session="ent:dus">
 				<div class="eti">Aujourd'hui</div>
@@ -30,7 +30,6 @@ function vueEntreprise() {
 					<div class="actions"><button class="bouton" data-ent-drive>Enregistrer</button></div></details>
 			</section>
 		</div>
-		<div class="grille">${cartesUe(parUe)}</div>
 	</div>`;
 }
 

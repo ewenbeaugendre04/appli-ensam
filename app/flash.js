@@ -76,7 +76,7 @@ function cartesDeChapitre(ch, lire) {
 		else if (it.type === "equation") ajoute(it.id, "Équation", { titre: it.nom, formule: it.formule, corps: it.aide?.simple || it.quand || "", plus: it.aide?.exemple ? `### Exemple\n${it.aide.exemple}` : "" }, { eq: [{ formule: it.formule, lettres: it.variables || [] }], schema: schemaDe(it) }, origine);
 		else if (it.type === "fiche") {
 			[...sections(it.contenu), ...sections(it.detail)].forEach((s, i) => ajoute(`${it.id}.s${i}`, "Le cours", { titre: s.titre, corps: s.corps }, {}, origine));
-			(it.equations || []).forEach((e, i) => ajoute(`${it.id}.e${i}`, "Équation", { titre: e.nom, formule: e.formule, corps: e.phenomene, plus: e.exemple ? `### Exemple\n${e.exemple}` : "" }, { eq: [e], schema: schemaDe(it) }, origine));
+			(it.equations || []).forEach((e, i) => ajoute(`${it.id}.e${i}`, "Équation", { titre: e.nom, formule: e.formule, corps: e.phenomene, plus: [e.variation ? `### Quand on fait varier\n${e.variation}` : "", e.exemple ? `### Exemple\n${e.exemple}` : ""].filter(Boolean).join("\n") }, { eq: [e], schema: schemaDe(it) }, origine));
 		}
 	}
 	return out;
@@ -91,7 +91,7 @@ function imagePour(c, images) {
 if (typeof module !== "undefined") module.exports = { imagePour, cartesDeChapitre, direFormule, aDire, empreinte };
 
 // ---------- Écran ----------
-const FL = { file: [], revenir: [], recents: [], n: 0, cartes: null, sons: {}, images: [], joue: null, obs: null, minuteur: null };
+const FL = { file: [], revenir: [], recents: [], n: 0, cartes: null, sons: typeof store !== "undefined" ? store.get("ae.sons", {}) : {}, images: typeof store !== "undefined" ? store.get("ae.images", []) : [], joue: null, obs: null, minuteur: null };
 
 // Semestre en cours, entreprise ; l'anticipation tant que le semestre en cours n'a pas encore de cours
 function paquetFlash() {
@@ -153,11 +153,11 @@ function origineCarte(c) {
 	if (c.source && !/^Complément/.test(c.source)) lignes.push(`Source : ${inline(h(c.source))}`);
 	return `<div class="fc-origine">${lignes.map((l) => `<div>${l}</div>`).join("")}</div>`;
 }
-function carteHtml(c) {
+function carteHtml(c, cours = false) {
 	const deja = (S.data.revision.signalements || []).some((x) => x.cle === c.k && x.statut === "en_attente");
 	return `<article class="fc r-carte" data-fc="${h(c.k)}">
-		<div class="r-tete"><div class="r-type" style="--c:var(--accent)">${h(c.type)}${c.src === "anciens" ? " · rappel" : ""}</div><div class="fc-actions">${boutonRetirer(c.k, false)}${deja ? '<span class="r-signale">✓ Signalé</span>' : `<button type="button" class="r-signaler" data-r-signaler="${h(c.k)}" data-apercu="${h(c.titre)}" aria-label="Signaler un problème sur cette carte">?</button>`}</div></div>
-		<div class="fc-corps"><p class="fc-retiree" hidden>Retirée : cette carte ne te sera plus posée.</p>${origineCarte(c)}<h3>${inline(h(c.titre))}</h3>${c.formule ? `<div class="r-formule">$$${h(c.formule)}$$</div>` : ""}<div class="r-md">${md(c.corps)}</div>
+		<div class="r-tete"><div class="r-type" style="--c:var(--accent)">${h(c.type)}${c.src === "anciens" ? " · rappel" : ""}</div><div class="fc-actions">${cours ? "" : boutonRetirer(c.k, false)}${deja ? '<span class="r-signale">✓ Signalé</span>' : `<button type="button" class="r-signaler" data-r-signaler="${h(c.k)}" data-apercu="${h(c.titre)}" aria-label="Signaler un problème sur cette carte">?</button>`}</div></div>
+		<div class="fc-corps"><p class="fc-retiree" hidden>Retirée : cette carte ne te sera plus posée.</p>${cours ? "" : origineCarte(c)}<h3>${inline(h(c.titre))}</h3>${c.formule ? `<div class="r-formule">$$${h(c.formule)}$$</div>` : ""}<div class="r-md">${md(c.corps)}</div>
 			${c.image ? `<figure class="fc-image">${c.image.svg}<figcaption>${inline(h(c.image.legende))}</figcaption></figure>` : ""}
 			${c.eq.map((e) => blocEq(e, c.formule)).join("")}
 			${c.schema ? `<figure class="r-schema">${c.schema[0]}${c.schema[1] ? `<figcaption class="petit">${inline(h(c.schema[1]))}</figcaption>` : ""}</figure>` : ""}
@@ -229,7 +229,8 @@ async function chargerFlash() {
 	S.data.revision.flash = fusionFlash(distant, store.get("ae.flash", {}));
 	FL.sons = await lire("audio/index.json", {}).catch(() => store.get("ae.sons", {}));
 	store.set("ae.sons", FL.sons);
-	FL.images = await lire("revision/images.json", []).catch(() => []);
+	FL.images = await lire("revision/images.json", []).catch(() => store.get("ae.images", []));
+	store.set("ae.images", FL.images);
 }
 if (typeof document !== "undefined") document.addEventListener("click", (e) => {
 	const b = e.target.closest("[data-fc-voix],[data-fc-son],[data-fc-retirer]");

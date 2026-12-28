@@ -9,6 +9,8 @@ const R = {
 	ouvert: null, // id du chapitre affiché
 	partiel: null, // id du partiel affiché
 	dossier: null, // semestre terminé affiché ("S5")
+	ue: null, // matière affichée
+	cours: null, // id du chapitre dont on fait défiler le cours
 	brouillons: null,
 	chrono: null,
 };
@@ -521,11 +523,11 @@ function detailFiche(it) {
 }
 function blocAide(ch, it, k, cache = true) {
 	const a = it.aide;
-	if (it.eq) return `<details class="r-aide" id="a-${h(k)}" ${cache ? "hidden" : ""}><summary>💡 Comprendre</summary>${a?.simple ? `<div class="r-md">${md(a.simple)}</div>` : ""}${equationBloc(it.eq)}</details>${encadreAnglais(ch, it, k, cache)}`;
-	if (!a) return `<details class="r-aide" id="a-${h(k)}" ${cache ? "hidden" : ""}><summary>💡 Comprendre</summary>${glossaire(ch, it)}<p class="petit">L'explication détaillée de cet élément arrive bientôt (ajoutée chaque nuit, chapitres des prochains partiels en premier).</p><a class="bouton petit-b r-claude" href="${h(lienExplication(ch, it))}" target="_blank" rel="noopener">✦ Me l'expliquer avec Claude</a></details>${encadreAnglais(ch, it, k, cache)}`;
+	if (it.eq) return `<details class="r-aide" id="a-${h(k)}" ${cache ? "hidden" : ""}><summary>💡 Comprendre</summary>${a?.simple ? `<div class="r-md">${md(a.simple)}</div>` : ""}${illusBloc(ch, it)}${equationBloc(it.eq)}</details>${encadreAnglais(ch, it, k, cache)}`;
+	if (!a) return `<details class="r-aide" id="a-${h(k)}" ${cache ? "hidden" : ""}><summary>💡 Comprendre</summary>${illusBloc(ch, it)}${glossaire(ch, it)}<p class="petit">L'explication détaillée de cet élément arrive bientôt (ajoutée chaque nuit, chapitres des prochains partiels en premier).</p><a class="bouton petit-b r-claude" href="${h(lienExplication(ch, it))}" target="_blank" rel="noopener">✦ Me l'expliquer avec Claude</a></details>${encadreAnglais(ch, it, k, cache)}`;
 	const motsSeuls = (a.termes || []).filter(([t]) => !/^\$/.test(String(t)));
 	const termes = motsSeuls.length ? `<div class="r-aide-t">📖 Les mots à connaître</div><table class="r-vars">${motsSeuls.map(([t, sens]) => `<tr><td>${inline(h(t))}</td><td>${inline(h(sens))}</td></tr>`).join("")}</table>` : "";
-	const corps = `${a.simple ? `<div class="r-aide-t">🧠 Le phénomène, en mots simples</div><div class="r-md">${md(a.simple)}</div>` : ""}
+	const corps = `${illusBloc(ch, it)}${a.simple ? `<div class="r-aide-t">🧠 Le phénomène, en mots simples</div><div class="r-md">${md(a.simple)}</div>` : ""}
 		${a.champ ? `<div class="r-aide-t">📍 Quand ça s'applique (et quand non)</div><div class="r-md">${md(a.champ)}</div>` : ""}
 		${a.piege ? `<div class="r-aide-t">⚠️ Piège fréquent</div><div class="r-md">${md(a.piege)}</div>` : ""}
 		${a.exemple ? `<div class="r-aide-t">🔧 Exemple concret</div><div class="r-md">${md(a.exemple)}</div>` : ""}
@@ -559,9 +561,12 @@ function notation(k) {
 function vueReviser(espace = "reviser") {
 	R.notes = {};
 	if (R.session && R.session.espace === espace) return vueSession();
+	const enCours = R.cours && R.chap[R.cours];
+	if (enCours && !!enCours.entreprise === (espace === "entreprise")) return vueCours(enCours);
 	const ouvert = R.ouvert && R.chap[R.ouvert];
 	if (ouvert && !!ouvert.entreprise === (espace === "entreprise")) return vueChapitre(ouvert);
-	if (espace === "entreprise") return vueEntreprise();
+	if (espace === "entreprise") return (!PY.ouvert && R.ue && vueMatiere(chapitresDe("entreprise"))) || vueEntreprise();
+	if (R.ue && !R.partiel) { const v = vueMatiere(chapitresDe(R.dossier || semestreActuel())); if (v) return v; }
 	if (R.partiel) { const p = trouverPartiel(R.partiel); if (p) return vuePartiel(p); R.partiel = null; }
 	if (R.dossier === "anticipation") return vueAnticipation();
 	if (R.dossier) return vueDossier(R.dossier);
@@ -586,7 +591,7 @@ function vueReviser(espace = "reviser") {
 			${(() => { const ps = partielsTous().filter((p) => jourCle(p.debut) >= auj()); return ps.length ? `<section class="carte"><h2>Mes partiels</h2>${ps.map((p) => { const n = joursEntre(auj(), jourCle(p.debut)), pr = preparation(chapitresPartiel(p)); return `<div class="ligne cliquable" data-partiel-voir="${h(p.id)}"><div class="compte ${n <= 7 ? "proche" : ""}"><b>${n === 0 ? "Auj." : "J-" + n}</b><small>${fmt(p.debut, { day: "numeric", month: "short" })}</small></div><div class="corps"><div class="t">${h(p.titre)}</div><div class="s">${h(p.matiere || "matière à préciser")}${p.description ? " · 📋 attendus" : ""}</div><div class="r-barre"><span style="width:${pr}%"></span></div></div><div class="petit">${pr}%</div></div>`; }).join("")}</section>` : ""; })()}
 			${rendus.length ? `<section class="carte"><h2>Mes rendus</h2>${rendus.slice(0, 5).map((r) => { const x = item(r.cle); return `<div class="ligne cliquable" data-r-ouvrir="${h(r.cle.split(":")[0])}"><div class="corps"><div class="t">${h(x?.it ? TYPES[x.it.type] + " · " + (x.ch.titre) : r.cle)}</div><div class="s">${r.statut === "en_attente" ? "⏳ En attente de validation" : r.statut === "valide" ? "✅ Validé" : "✏️ À retravailler"}${r.note != null ? ` · ${h(r.note)}/10` : ""}</div></div></div>`; }).join("")}</section>` : ""}
 		</div>
-		<div class="grille">${cartesUe(parUe)}</div>
+		<div class="grille">${tuilesUe(parUe)}</div>
 	</div>`;
 }
 const ligneChapitre = (ch) => {
@@ -595,7 +600,6 @@ const ligneChapitre = (ch) => {
 		<div class="s">${h(ch.matiere !== ch.ue ? ch.matiere || "" : "")}${j != null ? ` · <span class="${j <= 14 ? "retard" : ""}">partiel J-${j}</span>` : ""}</div>
 		<div class="r-barre"><span style="width:${m}%"></span></div></div><div class="petit">${m}%</div></div>`;
 };
-const cartesUe = (parUe) => Object.entries(parUe).map(([ue, liste]) => { const u = liste[0]?.entreprise || liste[0]?.anticipation ? null : uesToutes().find((x) => x.code === ue); return `<section class="carte"><h2>${h(ue)}${u?.nom ? " · " + h(u.nom) : ""}</h2>${liste.map(ligneChapitre).join("")}</section>`; }).join("");
 
 // Dossier d'un semestre terminé : les fiches et la progression sont gardées telles quelles
 function vueDossier(sem) {
@@ -605,7 +609,7 @@ function vueDossier(sem) {
 	return `<button class="bouton petit-b" data-r-retour>‹ Révisions</button>
 		<section class="carte" style="margin-top:12px"><h2>📁 ${h(nomSemestre(sem))}</h2><p class="petit">Semestre terminé : ces fiches ne sont plus dans tes révisions du jour, mais tu peux toujours les travailler.</p>
 		<div class="r-actions"><button class="bouton plein" data-r-session="archive:${h(sem)}">🔀 Session sur le ${h(nomSemestre(sem).toLowerCase())}</button><button class="bouton" data-r-session="formules:${h(sem)}">✏️ Écrire les formules</button></div></section>
-		<div class="grille deux" style="margin-top:14px">${cartesUe(parUe)}
+		<div class="grille" style="margin-top:14px">${tuilesUe(parUe)}
 		${modules.length ? `<section class="carte"><h2>Préparations de partiels</h2>${modules.map(ligneChapitre).join("")}</section>` : ""}</div>`;
 }
 
@@ -618,7 +622,7 @@ function vueAnticipation() {
 	return `<button class="bouton petit-b" data-r-retour>‹ Révisions</button>
 		<section class="carte" style="margin-top:12px"><h2>🚀 Anticipation</h2><p class="petit">Les bases à revoir avant le ${h(nomSemestre(semestreActuel()).toLowerCase())}. Elles ne pèsent pas dans tes révisions du jour.</p>
 		<div class="r-actions"><button class="bouton plein" data-r-session="archive:anticipation">🔀 Session mélangée</button><button class="bouton" data-r-session="formules:anticipation">✏️ Écrire les formules</button></div></section>
-		<div class="grille deux" style="margin-top:14px">${cartesUe(parUe)}</div>`;
+		<div style="margin-top:14px">${tuilesUe(parUe)}</div>`;
 }
 
 function vuePartiel(p) {
@@ -660,13 +664,9 @@ function vueChapitre(ch) {
 			<div class="petit">${h(ch.ue)}${ch.matiere && ch.matiere !== ch.ue ? " / " + h(ch.matiere) : ""}${j != null ? ` · partiel J-${j}` : ""} · niveau ${NIVEAUX[na]} ${na < 3 ? `(le niveau suivant s'ouvre à ${na === 1 ? 35 : 70} % de maîtrise)` : "(tout est ouvert)"}</div>
 			<h3 style="font:700 22px var(--titre);margin:4px 0 8px">${h(ch.titre)}</h3>
 			<div class="r-barre"><span style="width:${m}%"></span></div><div class="petit" style="margin-top:4px">Maîtrise ${m}%${(ch.sources || []).map((s) => s.url ? ` · <a href="${h(s.url)}" target="_blank" rel="noopener">${h(s.fichier)}</a>` : "").join("")}</div>
-			<div class="r-actions" style="margin-top:12px">
-				<button class="bouton plein" data-r-session="cartes:${h(ch.id)}">🃏 Cartes</button>
-				<button class="bouton plein" data-r-session="exos:${h(ch.id)}">✍️ Exercices</button>
-				<button class="bouton" data-r-session="tout:${h(ch.id)}">Tout le chapitre</button>
-				${itemsDe([ch]).some(ecrivable) ? `<button class="bouton" data-r-session="ecrire:${h(ch.id)}">✏️ Écrire les formules</button>` : ""}
-			</div>
 		</div>
+		${tuilesModule(ch)}
+		<details class="tout-liste"><summary>Voir tout le module en liste</summary>
 		${bloc(ch.entreprise ? "Cours" : "Fiche mémo", par("fiche"))}
 		${bloc("Équations importantes", par("equation"))}
 		${bloc("Définitions", par("definition"))}
@@ -677,23 +677,29 @@ function vueChapitre(ch) {
 		${bloc("Calculs", par("calcul"))}
 		${bloc("Principes à expliquer", par("principe"))}
 		${bloc("Résumé à faire", par("resume"))}
-		${bloc("Vidage de mémoire", par("memoire"))}`;
+		${bloc("Vidage de mémoire", par("memoire"))}
+		</details>`;
 }
 
 function vueSession() {
 	const s = R.session;
-	if (s.i >= s.cles.length) {
-		return `<div class="carte" style="text-align:center;padding:30px 20px"><div style="font-size:44px">🎉</div><h3 style="font:700 22px var(--titre)">Session terminée</h3>
-			<p class="petit">${s.cles.length} élément${s.cles.length > 1 ? "s" : ""} travaillé${s.cles.length > 1 ? "s" : ""} · ${s.bons} réussi${s.bons > 1 ? "s" : ""}</p>
-			<button class="bouton plein large" data-r-fin>Terminer</button></div>`;
-	}
-	const x = item(s.cles[s.i]);
-	if (!x?.it) { s.i++; return vueSession(); }
-	return `<div class="nav-semaine"><button class="bouton petit-b" data-r-fin>✕ Quitter</button><strong>${h(s.titre)}</strong><span class="petit">${s.i + 1}/${s.cles.length}</span></div>
-		<div class="r-barre" style="margin:6px 0 14px"><span style="width:${Math.round((100 * s.i) / s.cles.length)}%"></span></div>
-		<div class="petit" style="margin-bottom:6px">${h(x.ch.titre)}</div>
-		${carteItem(x.ch, x.it, s.ecrire && x.it.type === "equation" ? "ecrire" : "session")}
-		<div class="r-actions" style="margin-top:14px"><button class="bouton large ${s.repondu ? "plein" : ""}" data-r-suivant>${s.repondu ? "Suivant ›" : "Passer ›"}</button></div>`;
+	s.cles = s.cles.filter((k) => item(k)?.it);
+	const slides = s.cles.map((k) => {
+		const x = item(k);
+		return `<div class="petit deck-chapitre">${h(x.ch.titre)}</div>${carteItem(x.ch, x.it, s.ecrire && x.it.type === "equation" ? "ecrire" : "session")}`;
+	});
+	const fin = `<div class="r-carte deck-fin"><div class="emoji">🎉</div><h3>Session terminée</h3><p class="petit" id="deck-bilan"></p><button class="bouton plein large" data-r-fin>Terminer</button></div>`;
+	setTimeout(() => demarrerDeck(s.cles.length, s.i, (i) => {
+		s.i = i;
+		const bons = Object.values(s.faits).filter(Boolean).length, n = s.cles.length;
+		if (i >= n) $("#deck-bilan").textContent = `${n} élément${n > 1 ? "s" : ""} · ${bons} réussi${bons > 1 ? "s" : ""}`;
+		boutonSuivant(s.cles[i]);
+	}), 0);
+	return deckHtml(s.titre, [...slides, fin], "data-r-fin");
+}
+function boutonSuivant(k) {
+	const b = document.querySelector("[data-r-suivant]");
+	if (b) b.classList.toggle("plein", !!R.session && k in R.session.faits);
 }
 
 // ---------- Répartition des sessions par UE ----------
@@ -838,12 +844,13 @@ function demarrerSession(type) {
 		const [mode, id] = type.split(":");
 		const ch = R.chap[id];
 		if (ch.entreprise) espace = "entreprise";
-		titre = mode === "cartes" ? "Cartes" : mode === "exos" ? "Exercices" : ch.titre;
-		liste = (ch.items || []).map((it) => ({ ch, it, k: cle(ch.id, it.id) })).filter((x) => (mode === "cartes" ? RECALL.includes(x.it.type) : mode === "exos" ? EXOS.includes(x.it.type) : x.it.type !== "fiche"));
+		titre = mode === "cartes" ? "Cartes" : mode === "exos" ? "Exercices" : mode === "qcm" ? "QCM" : ch.titre;
+		liste = (ch.items || []).map((it) => ({ ch, it, k: cle(ch.id, it.id) })).filter((x) => (mode === "cartes" ? RECALL.includes(x.it.type) : mode === "qcm" ? x.it.type === "qcm" : mode === "exos" ? EXOS.includes(x.it.type) && x.it.type !== "qcm" : x.it.type !== "fiche"));
 		if (mode === "cartes") liste = melanger(liste);
 	}
 	if (!liste.length) { alerteDouce("Rien à réviser ici pour l'instant."); return; }
-	R.session = { titre, cles: liste.map((x) => x.k), i: 0, bons: 0, repondu: false, espace, ecrire };
+	R.cours = null;
+	R.session = { titre, cles: liste.map((x) => x.k), i: 0, faits: {}, espace, ecrire };
 	location.hash = "#" + espace;
 	rendre();
 	window.scrollTo(0, 0);
@@ -851,11 +858,9 @@ function demarrerSession(type) {
 function repondu(k, niveau) {
 	noter(k, niveau);
 	montrerAide(k);
-	if (R.session && R.session.cles[R.session.i] === k) {
-		R.session.repondu = true;
-		if (niveau > 0) R.session.bons++;
-		const b = document.querySelector("[data-r-suivant]");
-		if (b) { b.classList.add("plein"); b.textContent = "Suivant ›"; }
+	if (R.session?.cles.includes(k)) {
+		R.session.faits[k] = niveau > 0;
+		if (R.session.cles[R.session.i] === k) boutonSuivant(k);
 	}
 }
 
@@ -913,13 +918,16 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- Évènements ----------
 document.addEventListener("click", (e) => {
-	const el = e.target.closest("[data-r-ouvrir],[data-r-dossier],[data-r-retour],[data-r-session],[data-r-prochain-partiel],[data-r-modif-partiel],[data-r-repartition],[data-r-fin],[data-r-suivant],[data-r-montrer],[data-r-note],[data-r-qcm],[data-r-trous],[data-r-calcul],[data-r-solution],[data-r-indice],[data-r-comparer],[data-r-envoyer],[data-r-claude-txt],[data-r-chrono]");
+	const el = e.target.closest("[data-r-ouvrir],[data-r-ue],[data-r-cours],[data-r-prec],[data-r-dossier],[data-r-retour],[data-r-session],[data-r-prochain-partiel],[data-r-modif-partiel],[data-r-repartition],[data-r-fin],[data-r-suivant],[data-r-montrer],[data-r-note],[data-r-qcm],[data-r-trous],[data-r-calcul],[data-r-solution],[data-r-indice],[data-r-comparer],[data-r-envoyer],[data-r-claude-txt],[data-r-chrono]");
 	if (!el) return;
 	const d = el.dataset;
-	if (d.rOuvrir) { R.ouvert = d.rOuvrir; R.session = null; location.hash = R.chap[d.rOuvrir]?.entreprise ? "#entreprise" : "#reviser"; rendre(); window.scrollTo(0, 0); return; }
-	if (d.rDossier) { R.dossier = d.rDossier; rendre(); window.scrollTo(0, 0); return; }
+	if (d.rUe) { R.ue = d.rUe; rendre(); window.scrollTo(0, 0); return; }
+	if (d.rCours) { R.cours = d.rCours; rendre(); window.scrollTo(0, 0); return; }
+	if ("rPrec" in d) return glisser(-1);
+	if (d.rOuvrir) { R.ouvert = d.rOuvrir; R.cours = null; R.session = null; location.hash = R.chap[d.rOuvrir]?.entreprise ? "#entreprise" : "#reviser"; rendre(); window.scrollTo(0, 0); return; }
+	if (d.rDossier) { R.ue = null; R.dossier = d.rDossier; rendre(); window.scrollTo(0, 0); return; }
 	if ("rRetour" in d) {
-		if (R.ouvert) R.ouvert = null; else if (R.partiel) R.partiel = null; else R.dossier = null;
+		if (R.cours) R.cours = null; else if (R.ouvert) R.ouvert = null; else if (R.partiel) R.partiel = null; else if (R.ue) R.ue = null; else R.dossier = null;
 		rendre();
 		window.scrollTo(0, 0); return;
 	}
@@ -934,7 +942,7 @@ document.addEventListener("click", (e) => {
 		return;
 	}
 	if ("rFin" in d) { R.session = null; rendre(); window.scrollTo(0, 0); return; }
-	if ("rSuivant" in d) { R.session.i++; R.session.repondu = false; rendre(); window.scrollTo(0, 0); return; }
+	if ("rSuivant" in d) return glisser(1);
 	const k = d.rMontrer || d.rNote || d.rQcm || d.rTrous || d.rCalcul || d.rSolution || d.rIndice || d.rComparer || d.rEnvoyer || d.rClaudeTxt || d.rChrono;
 	const x = item(k);
 	if (!x?.it) return;

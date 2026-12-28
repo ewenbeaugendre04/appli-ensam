@@ -21,3 +21,4 @@
 | 28/12/2026 | Voix : prononciations fausses (le « o » de « mode »). | Contrôler les phonèmes (`tokenizer.phonemize`) : mots lus à l'anglaise et o fermé au pluriel ; corriger dans `tools/voix.py` puis réenregistrer. |
 | 28/12/2026 | Vraies flashcards avec des images (la corrosion : une image) ; générer soi-même ce qu'on ne trouve pas, faire simple. | Image dessinée en SVG pour chaque sujet concret. |
 | 28/12/2026 | « Cours de culture » ne suffit pas : dire d'où vient la question. | Chaque carte : cours, semestre, chapitre, partie, source. |
+- 2026-12-28 : « même principe pour toutes mes cartes de révision » : passer d’une carte à l’autre en glissant (pas le style TikTok) ; matière → module → Cours, en petites parties avec équations, schémas, images ; pareil pour les QCM et le reste ; garder les équations à écrire à la main (clavier, LaTeX) ; « un truc propre, stylé, agréable pour apprendre ». Fait : tuiles et paquets à glisser.

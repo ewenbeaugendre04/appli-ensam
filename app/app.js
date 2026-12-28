@@ -134,7 +134,7 @@ async function charger() {
 	}
 	bandeau(null);
 	// Ne pas effacer une réponse en cours de saisie pendant une révision
-	if ((S.vue === "reviser" || S.vue === "entreprise") && (R.session || R.ouvert)) return;
+	if ((S.vue === "reviser" || S.vue === "entreprise") && (R.session || R.ouvert || R.cours)) return;
 	if (S.vue === "flash" && document.querySelector(".fc")) return;
 	if (S.vue === "entreprise" && (PY.ouvert || document.activeElement?.id === "ent-drive")) return;
 	rendre();
@@ -887,8 +887,8 @@ document.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-faite
 
 $("#btn-ajout").addEventListener("click", () => (S.vue === "taches" && S.segTaches === "partiels" ? formPartiel() : formTache()));
 window.addEventListener("hashchange", () => { window.scrollTo(0, 0); rendre(); });
-document.querySelector('#onglets a[data-v="reviser"]').addEventListener("click", () => { if (S.vue === "reviser" && !R.session) { R.ouvert = null; R.partiel = null; R.dossier = null; rendre(); } });
-document.querySelector('#onglets a[data-v="entreprise"]').addEventListener("click", () => { if (S.vue === "entreprise" && !R.session && (PY.ouvert || R.ouvert)) { PY.ouvert = false; R.ouvert = null; rendre(); } });
+document.querySelector('#onglets a[data-v="reviser"]').addEventListener("click", () => { if (S.vue === "reviser" && !R.session) { R.ouvert = null; R.partiel = null; R.dossier = null; R.ue = null; R.cours = null; rendre(); } });
+document.querySelector('#onglets a[data-v="entreprise"]').addEventListener("click", () => { if (S.vue === "entreprise" && !R.session && (PY.ouvert || R.ouvert || R.ue || R.cours)) { PY.ouvert = false; R.ouvert = null; R.ue = null; R.cours = null; rendre(); } });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") charger(); });
 window.addEventListener("online", () => charger());
 setInterval(() => { if (document.visibilityState === "visible") charger(); }, 5 * 60e3);
