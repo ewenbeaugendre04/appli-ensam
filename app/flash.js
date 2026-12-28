@@ -58,24 +58,25 @@ function couper30s(c) {
 // Toutes les cartes d'un chapitre. `illustrations` (par carte) ajoute équations et schéma : affichés, pas lus.
 function cartesDeChapitre(ch, lire) {
 	const anglais = ch.ue === "Anglais", out = [];
-	const ajoute = (k, type, c, auto = {}) => {
+	const ajoute = (k, type, c, auto = {}, origine = {}) => {
 		const lu = [c.titre, c.formule ? `$${c.formule}$` : "", c.corps].filter(Boolean).join(".\n");
 		const dit = aDire(lu.length > 700 ? lu.slice(0, lu.lastIndexOf(" ", 700)) : lu, anglais, lire);
 		// la syntaxe LaTeX ne se lit pas à voix haute ; les fiches de LV1 mêlent anglais et français sans repère
 		const muette = ch.ue === "LV1" || dit.some(([, t]) => t.includes("\\"));
 		const illus = ch.illustrations?.[k] || {};
-		out.push({ k: `${ch.id}:${k}`, ch: ch.id, ue: ch.ue, chapitre: ch.titre, type, ...couper30s(c), eq: illus.eq || auto.eq || [], schema: illus.schema || auto.schema || null, dit, son: muette ? "" : empreinte(dit) });
+		out.push({ k: `${ch.id}:${k}`, ch: ch.id, ue: ch.ue, chapitre: ch.titre, type, ...couper30s(c), eq: illus.eq || auto.eq || [], schema: illus.schema || auto.schema || null, fiche: origine.fiche || "", source: origine.source || "", dit, son: muette ? "" : empreinte(dit) });
 	};
 	const schemaDe = (it) => (it.schema ? [it.schema, it.schemaLegende || ""] : null);
 	for (const it of ch.items || []) {
 		if (it.masque) continue;
 		const auto = { eq: it.eq ? [it.eq] : [], schema: schemaDe(it) };
-		if (it.type === "flash") ajoute(it.id, "Question", { titre: it.recto, corps: it.verso, plus: it.aide?.simple || "" }, auto);
-		else if (it.type === "definition") ajoute(it.id, "Définition", { titre: it.terme, corps: it.definition, plus: it.aide?.simple || "" }, auto);
-		else if (it.type === "equation") ajoute(it.id, "Équation", { titre: it.nom, formule: it.formule, corps: it.aide?.simple || it.quand || "", plus: it.aide?.exemple ? `### Exemple\n${it.aide.exemple}` : "" }, { eq: [{ formule: it.formule, lettres: it.variables || [] }], schema: schemaDe(it) });
+		const origine = { source: it.source || "", fiche: it.type === "fiche" ? it.titre || "" : "" };
+		if (it.type === "flash") ajoute(it.id, "Question", { titre: it.recto, corps: it.verso, plus: it.aide?.simple || "" }, auto, origine);
+		else if (it.type === "definition") ajoute(it.id, "Définition", { titre: it.terme, corps: it.definition, plus: it.aide?.simple || "" }, auto, origine);
+		else if (it.type === "equation") ajoute(it.id, "Équation", { titre: it.nom, formule: it.formule, corps: it.aide?.simple || it.quand || "", plus: it.aide?.exemple ? `### Exemple\n${it.aide.exemple}` : "" }, { eq: [{ formule: it.formule, lettres: it.variables || [] }], schema: schemaDe(it) }, origine);
 		else if (it.type === "fiche") {
-			[...sections(it.contenu), ...sections(it.detail)].forEach((s, i) => ajoute(`${it.id}.s${i}`, "Le cours", { titre: s.titre, corps: s.corps }));
-			(it.equations || []).forEach((e, i) => ajoute(`${it.id}.e${i}`, "Équation", { titre: e.nom, formule: e.formule, corps: e.phenomene, plus: e.exemple ? `### Exemple\n${e.exemple}` : "" }, { eq: [e], schema: schemaDe(it) }));
+			[...sections(it.contenu), ...sections(it.detail)].forEach((s, i) => ajoute(`${it.id}.s${i}`, "Le cours", { titre: s.titre, corps: s.corps }, {}, origine));
+			(it.equations || []).forEach((e, i) => ajoute(`${it.id}.e${i}`, "Équation", { titre: e.nom, formule: e.formule, corps: e.phenomene, plus: e.exemple ? `### Exemple\n${e.exemple}` : "" }, { eq: [e], schema: schemaDe(it) }, origine));
 		}
 	}
 	return out;
@@ -134,15 +135,25 @@ function blocEq(e, dejaLa) {
 	return `<div class="fc-eq">${e.formule && e.formule !== dejaLa ? `<div class="r-formule">$$${h(e.formule)}$$</div>` : ""}${lignes ? `<table><tr><th>Symbole</th><th>Ce que c'est</th><th>Unité</th></tr>${lignes}</table>` : ""}</div>`;
 }
 const boutonRetirer = (c, retire) => `<button type="button" class="fc-retirer" data-fc-retirer="${h(c)}">${retire ? "Annuler" : "Ne plus poser"}</button>`;
+// D'où vient la carte : quel cours, quel semestre, quel chapitre
+function origineCarte(c) {
+	const ch = R.chap[c.ch] || {};
+	const nomsEntreprise = { Culture: "culture du nucléaire", "Nucléaire": "physique et technologie nucléaires" };
+	const matiere = c.src === "entreprise" && nomsEntreprise[c.ue] ? nomsEntreprise[c.ue] : ch.matiere && ch.matiere !== c.ue ? `${c.ue} · ${ch.matiere}` : uesToutes().find((u) => u.code === c.ue)?.nom ? `${c.ue} (${uesToutes().find((u) => u.code === c.ue).nom})` : c.ue;
+	const d = { entreprise: "Cours d'entreprise", anticipation: "Anticipation du semestre 6", anciens: `Cours du ${nomSemestre(ch.semestre || "S5").toLowerCase()}`, cours: `Cours du ${nomSemestre(semestreActuel()).toLowerCase()}` }[c.src];
+	const lignes = [`<b>${h(d)} : ${h(matiere)}</b>`, `Chapitre : ${inline(h(c.chapitre))}`];
+	if (c.fiche && c.fiche !== c.titre) lignes.push(`Partie : ${inline(h(c.fiche))}`);
+	if (c.source && !/^Complément/.test(c.source)) lignes.push(`Source : ${inline(h(c.source))}`);
+	return `<div class="fc-origine">${lignes.map((l) => `<div>${l}</div>`).join("")}</div>`;
+}
 function carteHtml(c) {
 	const deja = (S.data.revision.signalements || []).some((x) => x.cle === c.k && x.statut === "en_attente");
 	return `<article class="fc r-carte" data-fc="${h(c.k)}">
-		<div class="r-tete"><div class="r-type" style="--c:var(--accent)">${h(c.type)} · ${h(c.ue)}${c.src === "anciens" ? " · rappel" : ""}</div><div class="fc-actions">${boutonRetirer(c.k, false)}${deja ? '<span class="r-signale">✓ Signalé</span>' : `<button type="button" class="r-signaler" data-r-signaler="${h(c.k)}" data-apercu="${h(c.titre)}" aria-label="Signaler un problème sur cette carte">?</button>`}</div></div>
-		<div class="fc-corps"><p class="fc-retiree" hidden>Retirée : cette carte ne te sera plus posée.</p><h3>${inline(h(c.titre))}</h3>${c.formule ? `<div class="r-formule">$$${h(c.formule)}$$</div>` : ""}<div class="r-md">${md(c.corps)}</div>
+		<div class="r-tete"><div class="r-type" style="--c:var(--accent)">${h(c.type)}${c.src === "anciens" ? " · rappel" : ""}</div><div class="fc-actions">${boutonRetirer(c.k, false)}${deja ? '<span class="r-signale">✓ Signalé</span>' : `<button type="button" class="r-signaler" data-r-signaler="${h(c.k)}" data-apercu="${h(c.titre)}" aria-label="Signaler un problème sur cette carte">?</button>`}</div></div>
+		<div class="fc-corps"><p class="fc-retiree" hidden>Retirée : cette carte ne te sera plus posée.</p>${origineCarte(c)}<h3>${inline(h(c.titre))}</h3>${c.formule ? `<div class="r-formule">$$${h(c.formule)}$$</div>` : ""}<div class="r-md">${md(c.corps)}</div>
 			${c.eq.map((e) => blocEq(e, c.formule)).join("")}
 			${c.schema ? `<figure class="r-schema">${c.schema[0]}${c.schema[1] ? `<figcaption class="petit">${inline(h(c.schema[1]))}</figcaption>` : ""}</figure>` : ""}
-			${c.plus ? `<details class="r-detail"><summary>En savoir plus</summary><div class="r-md">${md(c.plus)}</div></details>` : ""}
-			<div class="petit">${h(c.chapitre)}</div></div>
+			${c.plus ? `<details class="r-detail"><summary>En savoir plus</summary><div class="r-md">${md(c.plus)}</div></details>` : ""}</div>
 		${FL.sons[c.son] ? '<div class="fc-bas"><button type="button" class="bouton" data-fc-son aria-label="Écouter la carte">🔊 Écouter</button></div>' : ""}
 	</article>`;
 }
