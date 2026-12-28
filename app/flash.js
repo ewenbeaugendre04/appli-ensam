@@ -81,10 +81,17 @@ function cartesDeChapitre(ch, lire) {
 	}
 	return out;
 }
-if (typeof module !== "undefined") module.exports = { cartesDeChapitre, direFormule, aDire, empreinte };
+// L'image d'une carte : un mot du titre d'abord ; sinon un mot du texte, si la carte n'a pas déjà de schéma
+function imagePour(c, images) {
+	if (c.ue === "Anglais" || c.ue === "LV1") return null;
+	// le mot doit commencer là (« résoudre » n'est pas une soudure)
+	const re = (i) => new RegExp(`(?<![a-zà-ÿ])(?:${i.motif})`, "i");
+	return images.find((i) => re(i).test(c.titre)) || (!c.schema && images.find((i) => re(i).test(c.corps || ""))) || null;
+}
+if (typeof module !== "undefined") module.exports = { imagePour, cartesDeChapitre, direFormule, aDire, empreinte };
 
 // ---------- Écran ----------
-const FL = { file: [], revenir: [], recents: [], n: 0, cartes: null, sons: {}, joue: null, obs: null, minuteur: null };
+const FL = { file: [], revenir: [], recents: [], n: 0, cartes: null, sons: {}, images: [], joue: null, obs: null, minuteur: null };
 
 // Semestre en cours, entreprise ; l'anticipation tant que le semestre en cours n'a pas encore de cours
 function paquetFlash() {
@@ -93,7 +100,7 @@ function paquetFlash() {
 	const sources = { cours, entreprise: chapitresDe("entreprise"), anticipation: cours.length ? [] : chapitresDe("anticipation"), anciens };
 	const inutiles = new Set((S.data.revision?.signalements || []).filter((x) => x.raison === "inutile" && x.statut !== "garde").map((x) => x.cle));
 	const m = new Map();
-	for (const [src, chs] of Object.entries(sources)) for (const ch of chs) for (const c of cartesDeChapitre(ch, lireLatex)) if (!inutiles.has(c.k)) m.set(c.k, { ...c, src });
+	for (const [src, chs] of Object.entries(sources)) for (const ch of chs) for (const c of cartesDeChapitre(ch, lireLatex)) if (!inutiles.has(c.k)) m.set(c.k, { ...c, src, image: imagePour(c, FL.images) });
 	return m;
 }
 const etatFlash = () => (S.data.revision.flash ||= store.get("ae.flash", {}));
@@ -151,6 +158,7 @@ function carteHtml(c) {
 	return `<article class="fc r-carte" data-fc="${h(c.k)}">
 		<div class="r-tete"><div class="r-type" style="--c:var(--accent)">${h(c.type)}${c.src === "anciens" ? " · rappel" : ""}</div><div class="fc-actions">${boutonRetirer(c.k, false)}${deja ? '<span class="r-signale">✓ Signalé</span>' : `<button type="button" class="r-signaler" data-r-signaler="${h(c.k)}" data-apercu="${h(c.titre)}" aria-label="Signaler un problème sur cette carte">?</button>`}</div></div>
 		<div class="fc-corps"><p class="fc-retiree" hidden>Retirée : cette carte ne te sera plus posée.</p>${origineCarte(c)}<h3>${inline(h(c.titre))}</h3>${c.formule ? `<div class="r-formule">$$${h(c.formule)}$$</div>` : ""}<div class="r-md">${md(c.corps)}</div>
+			${c.image ? `<figure class="fc-image">${c.image.svg}<figcaption>${inline(h(c.image.legende))}</figcaption></figure>` : ""}
 			${c.eq.map((e) => blocEq(e, c.formule)).join("")}
 			${c.schema ? `<figure class="r-schema">${c.schema[0]}${c.schema[1] ? `<figcaption class="petit">${inline(h(c.schema[1]))}</figcaption>` : ""}</figure>` : ""}
 			${c.plus ? `<details class="r-detail"><summary>En savoir plus</summary><div class="r-md">${md(c.plus)}</div></details>` : ""}</div>
@@ -221,6 +229,7 @@ async function chargerFlash() {
 	S.data.revision.flash = fusionFlash(distant, store.get("ae.flash", {}));
 	FL.sons = await lire("audio/index.json", {}).catch(() => store.get("ae.sons", {}));
 	store.set("ae.sons", FL.sons);
+	FL.images = await lire("revision/images.json", []).catch(() => []);
 }
 if (typeof document !== "undefined") document.addEventListener("click", (e) => {
 	const b = e.target.closest("[data-fc-voix],[data-fc-son],[data-fc-retirer]");

@@ -510,6 +510,10 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 .fc-retirer { border: 0; background: transparent; color: var(--texte-2, #8a8079); font-size: 11px; text-decoration: underline; padding: 6px 2px; cursor: pointer; white-space: nowrap; }
 .fc-origine { margin: 10px 0 0; padding: 7px 10px; border-left: 3px solid var(--accent); background: var(--fond-2); border-radius: 0 8px 8px 0; font-size: 12px; line-height: 1.45; }
 .fc-corps .fc-origine + h3 { margin-top: 12px; }
+.fc-image { margin: 12px 0; padding: 8px; border-radius: 12px; background: #fff; color: #222; --carte: #fff; }
+.fc-image svg { display: block; width: 100%; height: auto; max-height: 230px; }
+.fc-image svg text { font: 13px -apple-system, system-ui, sans-serif; fill: currentColor; }
+.fc-image figcaption { margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: #555; }
 .fc-retiree { margin: 10px 0 0; font-weight: 600; color: var(--accent); }
 .fc-eq table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0 10px; }
 .fc-eq th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; opacity: .6; font-weight: 600; }

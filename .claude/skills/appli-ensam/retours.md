@@ -19,3 +19,5 @@
 | 28/12/2026 | Sur les cartes : voir l'équation, ses symboles et unités, un schéma ; pas de « compris / pas compris », des répétitions, un tout petit « ne plus poser » en haut. Aussi les anciens cours ; 50 cartes par jour d'environ 30 s. | Flash : illustrer chaque notion ; aucune action facile à toucher par erreur ; cartes courtes, rappels réguliers. |
 | 28/12/2026 | Pas de compteur ni de barre : lire à son rythme. | Flash : aucun suivi d'avancement affiché. |
 | 28/12/2026 | Voix : prononciations fausses (le « o » de « mode »). | Contrôler les phonèmes (`tokenizer.phonemize`) : mots lus à l'anglaise et o fermé au pluriel ; corriger dans `tools/voix.py` puis réenregistrer. |
+| 28/12/2026 | Vraies flashcards avec des images (la corrosion : une image) ; générer soi-même ce qu'on ne trouve pas, faire simple. | Image dessinée en SVG pour chaque sujet concret. |
+| 28/12/2026 | « Cours de culture » ne suffit pas : dire d'où vient la question. | Chaque carte : cours, semestre, chapitre, partie, source. |
