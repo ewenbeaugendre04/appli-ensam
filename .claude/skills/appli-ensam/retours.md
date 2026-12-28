@@ -25,3 +25,4 @@
 - 2026-12-28 : icône — aime l’idée de la poutre qui fléchit, qui évoque plusieurs domaines de l’ingénierie ; pas une rangée de petits symboles, plutôt une scène mécanique avec une éolienne.
 - 2026-12-28 : icône — « un truc plus pro, plus ingé » : éolienne en flexion façon calcul de structure (maillage et contraintes), fond sombre, plutôt qu’un dessin décoratif.
 - 2026-12-28 : icône choisie — le plan technique (fond bleu quadrillé, éolienne en flexion) avec le maillage en couleur, un flux d’air au niveau de l’hélice et un petit « AM ».
+- 2026-12-29 : « rends l’interface de l’appli un peu plus jolie, intuitive, agréable ». Fait : raccourcis Flash/Réviser sur l’accueil, échéances J-x sur les tâches, onglet ouvert surligné, états vides illustrés, cartes adoucies, courte animation entre écrans (sans réorganiser les écrans).

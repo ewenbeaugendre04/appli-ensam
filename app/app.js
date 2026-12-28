@@ -239,7 +239,7 @@ function ligneTache(t) {
 	return `<div class="ligne ${t.fait ? "fait" : ""}" style="--c:${couleur(t.matiere)}">
 		<input type="checkbox" class="coche" data-cocher="${h(t.id)}" ${t.fait ? "checked" : ""} aria-label="Terminée">
 		<div class="corps cliquable" data-tache="${h(t.id)}"><div class="t">${h(t.titre)}</div>
-		<div class="s">${quand}${t.matiere ? " · " + h(t.matiere) : ""}</div></div></div>`;
+		<div class="s">${quand}${t.matiere ? " · " + h(t.matiere) : ""}</div></div>${!t.fait && n != null && n >= 0 ? `<span class="jours ${n <= 3 ? "proche" : ""}">${n === 0 ? "Auj." : "J-" + n}</span>` : ""}</div>`;
 }
 function lignePartiel(p) {
 	const n = joursEntre(auj(), jourCle(p.debut));
@@ -463,15 +463,19 @@ const VUES = {
 		<div class="grille deux">
 			<div class="grille">
 				${hero()}
+				<nav class="raccourcis" aria-label="Réviser">
+					<a href="#flash" class="raccourci flash"><span>⚡</span><b>Flash</b><small>Cartes rapides</small></a>
+					<a href="#reviser" class="raccourci revoir"><span>📚</span><b>Réviser</b><small>Cours et QCM</small></a>
+				</nav>
 				${verifs.length ? `<section class="carte verif"><h2>À vérifier</h2>${verifs.map(carteVerif).join("")}</section>` : ""}
-				<section class="carte"><h2>${prochainJour.mixte ? "Ensuite" : h(prochainJour.titre)}</h2>${prochainJour.liste.length ? prochainJour.liste.map(ligneCours).join("") : '<p class="vide">Aucun cours à venir.</p>'}</section>
+				<section class="carte"><h2>${prochainJour.mixte ? "Ensuite" : h(prochainJour.titre)}</h2>${prochainJour.liste.length ? prochainJour.liste.map(ligneCours).join("") : '<p class="vide" data-ic="☕">Aucun cours à venir.</p>'}</section>
 			</div>
 			<div class="grille">
-				<section class="carte"><h2>Prochaines tâches</h2>${taches.length ? taches.map(ligneTache).join("") : '<p class="vide">Rien à faire pour l\'instant. Ajoute une tâche avec +</p>'}</section>
-				<section class="carte"><h2>Prochains partiels</h2>${parts.length ? parts.map(lignePartiel).join("") : '<p class="vide">Aucun partiel prévu.</p>'}</section>
+				<section class="carte"><h2>Prochaines tâches</h2>${taches.length ? taches.map(ligneTache).join("") : '<p class="vide" data-ic="✅">Rien à faire pour l\'instant. Ajoute une tâche avec +</p>'}</section>
+				<section class="carte"><h2>Prochains partiels</h2>${parts.length ? parts.map(lignePartiel).join("") : '<p class="vide" data-ic="🌤️">Aucun partiel prévu.</p>'}</section>
 			</div>
 		</div>
-		<p class="petit" style="margin-top:16px;text-align:center">${ev.majLe ? `Planning Lise vérifié ${h(fmt(ev.majLe, { weekday: "short", hour: "2-digit", minute: "2-digit" }))}${ev.etat && !ev.etat.ok ? " — " + h(ev.etat.message) : ""}` : "Planning pas encore synchronisé."}</p>`;
+		<p class="petit etat-sync ${ev.etat && !ev.etat.ok ? "ko" : ""}">${ev.majLe ? `Planning Lise vérifié ${h(fmt(ev.majLe, { weekday: "short", hour: "2-digit", minute: "2-digit" }))}${ev.etat && !ev.etat.ok ? " — " + h(ev.etat.message) : ""}` : "Planning pas encore synchronisé."}</p>`;
 	},
 
 	notes() {
@@ -779,15 +783,18 @@ function detailCours(e) {
 
 // ---------- Rendu et évènements ----------
 const TITRES = { notes: "Mes notes", accueil: "Accueil", agenda: "Agenda", taches: "Tâches", reviser: "Réviser", entreprise: "Entreprise", flash: "Flash", reglages: "Réglages" };
+let vueAffichee = "";
 function rendre() {
 	const v = (location.hash.slice(1) || "accueil").replace(/^(matieres|outils)$/, "entreprise");
 	S.vue = VUES[v] ? v : "accueil";
 	$("#titre").textContent = TITRES[S.vue];
 	document.querySelectorAll("#onglets a").forEach((a) => a.classList.toggle("actif", a.dataset.v === (S.vue === "reglages" ? "accueil" : S.vue)));
-	$("#btn-ajout").hidden = !S.token || S.vue === "reviser" || S.vue === "entreprise" || S.vue === "flash" || S.vue === "notes";
+	$("#btn-ajout").hidden = !S.token || S.vue === "reviser" || S.vue === "entreprise" || S.vue === "flash" || S.vue === "notes" || S.vue === "reglages";
 	$("#onglets").hidden = !S.token;
 	if (S.vue !== "flash") couper();
 	$("#vue").innerHTML = S.token ? VUES[S.vue]() : ecranConnexion();
+	// petite entrée en douceur quand on change d'écran, pas à chaque mise à jour
+	if (vueAffichee !== S.vue) { vueAffichee = S.vue; const v = $("#vue"); v.classList.remove("entree"); void v.offsetWidth; v.classList.add("entree"); }
 	formules($("#vue"));
 }
 

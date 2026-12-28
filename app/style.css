@@ -553,3 +553,45 @@ code.ic { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background
 .deck-fin .emoji { font-size: 46px; }
 .deck-fin .bouton { width: 100%; max-width: 320px; }
 .fc .r-schema svg { max-height: 190px; width: 100%; }
+
+/* ---------- Habillage général ---------- */
+body { background: radial-gradient(90% 45% at 100% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%) no-repeat fixed, radial-gradient(70% 40% at 0% 30%, color-mix(in srgb, #2f6f9f 7%, transparent), transparent 70%) no-repeat fixed, var(--fond); }
+.top { background: color-mix(in srgb, var(--fond) 72%, transparent); }
+.carte, .r-carte { border: 1px solid color-mix(in srgb, var(--texte) 5%, transparent); }
+.carte.verif { border-color: color-mix(in srgb, var(--avert) 35%, transparent); }
+.carte > h2:first-child { display: flex; align-items: center; gap: 8px; }
+.carte > h2:first-child::before { content: ""; width: 8px; height: 8px; border-radius: 3px; background: linear-gradient(145deg, var(--accent-2), var(--accent)); flex: none; }
+.carte > h2.note-ue:first-child::before { background: var(--c); }
+.ligne.cliquable, .ligne .cliquable, .dossier, .bouton, .raccourci, .hero { transition: transform .12s ease, opacity .12s ease, background-color .15s ease; }
+.ligne.cliquable:active, .ligne .cliquable:active, .dossier:active { opacity: .6; }
+.hero:active, .raccourci:active { transform: scale(.98); }
+.bouton:not(.plein):hover { background: color-mix(in srgb, var(--texte) 8%, var(--fond-2)); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vide[data-ic] { display: flex; align-items: center; gap: 12px; }
+.vide[data-ic]::before { content: attr(data-ic); font-size: 20px; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--fond-2); flex: none; }
+.raccourcis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.raccourci { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; padding: 14px; border-radius: var(--rayon); text-decoration: none; color: #fff; min-width: 0; }
+.raccourci span { grid-row: span 2; font-size: 20px; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: rgba(255,255,255,.18); }
+.raccourci b { font: 700 17px/1.2 var(--titre); }
+.raccourci small { font-size: 12.5px; opacity: .85; line-height: 1.3; }
+.raccourci.flash { background: linear-gradient(145deg, #c0621a, #8f3d0d); box-shadow: 0 8px 20px rgba(150, 70, 15, .25); }
+.raccourci.revoir { background: linear-gradient(145deg, #2f6f9f, #1c466b); box-shadow: 0 8px 20px rgba(25, 70, 110, .25); }
+@media (max-width: 360px) { .raccourci { padding: 12px; column-gap: 8px; } .raccourci span { width: 34px; height: 34px; font-size: 17px; } .raccourci small { display: none; } .raccourci b { grid-row: span 2; } }
+.jours { align-self: center; flex: none; font: 700 12px var(--titre); padding: 3px 9px; border-radius: 99px; background: var(--fond-2); color: var(--doux); }
+.jours.proche { background: var(--accent-doux); color: var(--accent); }
+.etat-sync { display: flex; justify-content: center; align-items: baseline; gap: 7px; margin-top: 18px; text-align: center; }
+.etat-sync::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.etat-sync.ko::before { background: var(--avert); }
+/* Barre du bas : l'onglet ouvert se voit d'un coup d'œil */
+.onglets a svg { box-sizing: content-box; width: 23px; height: 23px; padding: 3px 13px; border-radius: 99px; transition: background-color .18s ease; }
+.onglets a.actif { font-weight: 700; }
+.onglets a.actif svg { background: var(--accent-doux); }
+@media (max-width: 360px) { .onglets a svg { padding: 3px 7px; } .onglets a { font-size: 10px; } }
+.segments { border-radius: 14px; }
+.segments button { border-radius: 11px; }
+.segments button.actif { color: var(--accent); }
+#vue.entree > * { animation: entree .28s cubic-bezier(.2,.7,.3,1) backwards; }
+#vue.entree > :nth-child(2) { animation-delay: .04s; }
+#vue.entree > :nth-child(3) { animation-delay: .08s; }
+@keyframes entree { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { #vue.entree > * { animation: none; } * { transition: none !important; } }
