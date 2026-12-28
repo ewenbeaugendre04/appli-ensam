@@ -24,3 +24,4 @@
 - 2026-12-28 : « même principe pour toutes mes cartes de révision » : passer d’une carte à l’autre en glissant (pas le style TikTok) ; matière → module → Cours, en petites parties avec équations, schémas, images ; pareil pour les QCM et le reste ; garder les équations à écrire à la main (clavier, LaTeX) ; « un truc propre, stylé, agréable pour apprendre ». Fait : tuiles et paquets à glisser.
 - 2026-12-28 : icône — aime l’idée de la poutre qui fléchit, qui évoque plusieurs domaines de l’ingénierie ; pas une rangée de petits symboles, plutôt une scène mécanique avec une éolienne.
 - 2026-12-28 : icône — « un truc plus pro, plus ingé » : éolienne en flexion façon calcul de structure (maillage et contraintes), fond sombre, plutôt qu’un dessin décoratif.
+- 2026-12-28 : icône choisie — le plan technique (fond bleu quadrillé, éolienne en flexion) avec le maillage en couleur, un flux d’air au niveau de l’hélice et un petit « AM ».
